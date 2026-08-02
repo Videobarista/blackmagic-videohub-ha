@@ -1,0 +1,36 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "Vul het adres in van de Videohub of van de computer waarop Videohub Server draait.",
+        "data": {
+          "host": "Host",
+          "port": "Poort"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Verbinden mislukt",
+      "no_device": "Verbonden met de Videohub Server, maar er is geen Videohub-chassis aangesloten"
+    },
+    "abort": {
+      "already_configured": "Deze Videohub is al geconfigureerd"
+    }
+  },
+  "services": {
+    "route": {
+      "name": "Routeren",
+      "description": "Zet een ingang op de geselecteerde uitgang.",
+      "fields": {
+        "input": {
+          "name": "Ingang",
+          "description": "Poortnummer van de ingang (1-gebaseerd) of het exacte ingangslabel."
+        }
+      }
+    },
+    "force_unlock": {
+      "name": "Lock forceren opheffen",
+      "description": "Heft een lock op die door een andere client is gezet."
+    }
+  }
+}

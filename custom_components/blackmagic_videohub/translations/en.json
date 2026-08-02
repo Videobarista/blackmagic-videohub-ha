@@ -1,0 +1,36 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "Enter the address of the Videohub or of the computer running Videohub Server.",
+        "data": {
+          "host": "Host",
+          "port": "Port"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect",
+      "no_device": "Connected to the Videohub Server, but no Videohub chassis is attached"
+    },
+    "abort": {
+      "already_configured": "This Videohub is already configured"
+    }
+  },
+  "services": {
+    "route": {
+      "name": "Route",
+      "description": "Routes an input to the selected output.",
+      "fields": {
+        "input": {
+          "name": "Input",
+          "description": "Input port number (1 based) or the exact input label."
+        }
+      }
+    },
+    "force_unlock": {
+      "name": "Force unlock",
+      "description": "Releases a lock that is held by another client."
+    }
+  }
+}

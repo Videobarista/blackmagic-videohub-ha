@@ -1,0 +1,17 @@
+route:
+  target:
+    entity:
+      integration: blackmagic_videohub
+      domain: select
+  fields:
+    input:
+      required: true
+      example: "18"
+      selector:
+        text:
+
+force_unlock:
+  target:
+    entity:
+      integration: blackmagic_videohub
+      domain: switch

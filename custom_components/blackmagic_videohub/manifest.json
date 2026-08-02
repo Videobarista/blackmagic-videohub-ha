@@ -1,0 +1,12 @@
+{
+  "domain": "blackmagic_videohub",
+  "name": "Blackmagic Videohub",
+  "codeowners": ["@HuisAutomatisering"],
+  "config_flow": true,
+  "documentation": "https://github.com/HuisAutomatisering/blackmagic-videohub-ha",
+  "integration_type": "device",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/HuisAutomatisering/blackmagic-videohub-ha/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}
