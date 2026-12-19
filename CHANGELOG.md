@@ -3,6 +3,23 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [0.2.1] - 2026-12-19
+
+### Fixed
+- The reconnect loop could outlive the integration after an unload or a failed
+  setup, and kept dialling the Videohub. Stopping now waits for it to finish.
+- Every reconnect left the previous connection's keepalive running for up to
+  15 seconds. It is now stopped before a new connection starts.
+- The test workflow could not install its dependencies: the pinned test
+  harness requires Python 3.14.
+
+### Changed
+- Tests and Ruff run on Python 3.14, against a current Home Assistant release.
+- GitHub Actions are pinned to verified commits: checkout v7.0.1, setup-python
+  v7.1.0 and codeql-action v4.39.7. The previous version comments did not match
+  the pinned commits.
+- The manifest lists the integration under Media & entertainment.
+
 ## [0.2.0] - 2026-12-10
 
 ### Added

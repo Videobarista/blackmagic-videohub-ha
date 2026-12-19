@@ -112,6 +112,19 @@ def fake_client() -> FakeClient:
 
 
 @pytest.fixture
+def mock_setup_entry():
+    """Stop a created entry from being set up for real during a config flow.
+
+    Without this, finishing the flow runs async_setup_entry, which builds a
+    real client and opens a socket the test harness blocks.
+    """
+    with patch(
+        "custom_components.blackmagic_videohub.async_setup_entry", return_value=True
+    ) as mock:
+        yield mock
+
+
+@pytest.fixture
 def config_entry() -> MockConfigEntry:
     """Return a config entry for a Videohub."""
     return MockConfigEntry(

@@ -228,12 +228,20 @@ class VideohubClient:
             self._supervisor_task = asyncio.create_task(self._async_supervise())
 
     async def async_stop(self) -> None:
-        """Tear everything down."""
+        """Tear everything down and wait for it, leaving no task behind."""
         self._stopping = True
-        for task in (self._supervisor_task, self._keepalive_task, self._reader_task):
-            if task is not None:
-                task.cancel()
+        tasks = [
+            task
+            for task in (self._supervisor_task, self._keepalive_task, self._reader_task)
+            if task is not None
+        ]
         self._supervisor_task = self._keepalive_task = self._reader_task = None
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            # Cancelling only asks; without awaiting, the reconnect loop would
+            # outlive the config entry and keep dialling the hub.
+            await asyncio.gather(*tasks, return_exceptions=True)
         await self._async_close()
 
     async def async_set_route(self, output: int, source: int) -> None:
@@ -271,8 +279,22 @@ class VideohubClient:
 
     # ----------------------------------------------------------- connection
 
+    @staticmethod
+    async def _async_cancel(task: asyncio.Task | None) -> None:
+        """Cancel a task and wait for it, so none is left running."""
+        if task is None or task.done():
+            return
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
     async def _async_connect(self) -> None:
         """Open the socket and wait for the initial status dump."""
+        # A reconnect must not orphan the previous connection's helpers: the
+        # old keepalive can still be mid-sleep and would outlive this one.
+        await self._async_cancel(self._reader_task)
+        await self._async_cancel(self._keepalive_task)
+        self._reader_task = self._keepalive_task = None
+
         self._dumped.clear()
         self._lost.clear()
         try:

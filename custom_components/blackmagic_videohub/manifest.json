@@ -1,6 +1,7 @@
 {
   "domain": "blackmagic_videohub",
   "name": "Blackmagic Videohub",
+  "categories": ["media_entertainment"],
   "codeowners": ["@Videobarista"],
   "config_flow": true,
   "documentation": "https://github.com/Videobarista/blackmagic-videohub-ha",
@@ -9,5 +10,5 @@
   "issue_tracker": "https://github.com/Videobarista/blackmagic-videohub-ha/issues",
   "quality_scale": "bronze",
   "requirements": [],
-  "version": "0.2.0"
+  "version": "0.2.1"
 }

@@ -22,7 +22,7 @@ from .conftest import HOST, PORT, FakeClient
 PROBE = "custom_components.blackmagic_videohub.config_flow.VideohubClient"
 
 
-async def test_user_flow(hass: HomeAssistant) -> None:
+async def test_user_flow(hass: HomeAssistant, mock_setup_entry) -> None:
     """A good address creates an entry named after the model."""
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
     assert result["type"] is FlowResultType.FORM
@@ -39,7 +39,7 @@ async def test_user_flow(hass: HomeAssistant) -> None:
     assert result["result"].unique_id == HOST
 
 
-async def test_user_flow_cannot_connect(hass: HomeAssistant) -> None:
+async def test_user_flow_cannot_connect(hass: HomeAssistant, mock_setup_entry) -> None:
     """An unreachable address shows an error and lets you retry."""
     client = FakeClient(HOST)
     client.fail = True
@@ -59,7 +59,7 @@ async def test_user_flow_cannot_connect(hass: HomeAssistant) -> None:
     assert result["type"] is FlowResultType.CREATE_ENTRY
 
 
-async def test_user_flow_no_device(hass: HomeAssistant) -> None:
+async def test_user_flow_no_device(hass: HomeAssistant, mock_setup_entry) -> None:
     """A server with no chassis attached is refused with its own message."""
     client = FakeClient(HOST)
     client.state.present = "false"
@@ -74,7 +74,7 @@ async def test_user_flow_no_device(hass: HomeAssistant) -> None:
     assert result["errors"] == {"base": "no_device"}
 
 
-async def test_user_flow_invalid_host(hass: HomeAssistant) -> None:
+async def test_user_flow_invalid_host(hass: HomeAssistant, mock_setup_entry) -> None:
     """A host that is not an address or hostname never reaches the network."""
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
     with patch(PROBE) as probe:
@@ -87,7 +87,7 @@ async def test_user_flow_invalid_host(hass: HomeAssistant) -> None:
 
 
 async def test_user_flow_already_configured(
-    hass: HomeAssistant, config_entry: MockConfigEntry
+    hass: HomeAssistant, config_entry: MockConfigEntry, mock_setup_entry
 ) -> None:
     """The same Videohub cannot be added twice."""
     config_entry.add_to_hass(hass)
@@ -100,7 +100,9 @@ async def test_user_flow_already_configured(
     assert result["reason"] == "already_configured"
 
 
-async def test_reconfigure(hass: HomeAssistant, config_entry: MockConfigEntry) -> None:
+async def test_reconfigure(
+    hass: HomeAssistant, config_entry: MockConfigEntry, mock_setup_entry
+) -> None:
     """The address of an existing Videohub can be changed."""
     config_entry.add_to_hass(hass)
     result = await config_entry.start_reconfigure_flow(hass)
