@@ -8,8 +8,15 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PORT, Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers.storage import Store
 
-from .videohub import VideohubClient, VideohubError
+from .const import (
+    CONF_MONITOR_ONLY,
+    DEFAULT_MONITOR_ONLY,
+    DOMAIN,
+    STORAGE_VERSION,
+)
+from .videohub import VideohubClient, VideohubConnectionError
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -25,27 +32,63 @@ type VideohubConfigEntry = ConfigEntry[VideohubClient]
 
 async def async_setup_entry(hass: HomeAssistant, entry: VideohubConfigEntry) -> bool:
     """Set up a Videohub from a config entry."""
-    client = VideohubClient(entry.data[CONF_HOST], entry.data[CONF_PORT])
+    client = VideohubClient(
+        entry.data[CONF_HOST],
+        entry.data[CONF_PORT],
+        monitor_only=entry.options.get(CONF_MONITOR_ONLY, DEFAULT_MONITOR_ONLY),
+    )
+
+    # The chassis layout decides which entities exist. Caching it means a
+    # Videohub that is switched off comes back as "unavailable" instead of
+    # "Failed to set up", which matters in a rack that is powered down nightly.
+    store: Store[dict] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}")
+    stored = await store.async_load()
 
     try:
         await client.async_start()
-    except VideohubError as err:
-        raise ConfigEntryNotReady(str(err)) from err
+    except VideohubConnectionError as err:
+        if not stored:
+            # Nothing cached yet, so there is no layout to build entities from.
+            await client.async_stop()
+            raise ConfigEntryNotReady(str(err)) from err
+        _LOGGER.info(
+            "Videohub at %s is not reachable (%s); setting it up from the last "
+            "known layout, entities stay unavailable until it is back",
+            client.host,
+            err,
+        )
+        client.state.apply_layout(stored)
+        await client.async_start_offline()
 
     entry.runtime_data = client
 
-    # The port count only changes when a different chassis is attached to the
-    # server; the entity set is built once, so reload when that happens.
-    layout = (client.state.video_inputs, client.state.video_outputs)
+    if client.connected:
+        layout = client.state.layout()
+        if layout != stored:
+            await store.async_save(layout)
+
+    known = _structure(client)
 
     @callback
     def _check_layout() -> None:
-        if (client.state.video_inputs, client.state.video_outputs) != layout:
-            _LOGGER.info("Videohub layout changed, reloading %s", entry.title)
+        """Reload when the server reports a different chassis."""
+        if not client.connected:
+            return
+        current = _structure(client)
+        if current != known:
+            _LOGGER.info(
+                "Videohub at %s reports a different layout; reloading its entities",
+                client.host,
+            )
             hass.config_entries.async_schedule_reload(entry.entry_id)
 
     entry.async_on_unload(client.add_listener(_check_layout))
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    if client.connected:
+        await store.async_save(client.state.layout())
+
     return True
 
 
@@ -54,3 +97,24 @@ async def async_unload_entry(hass: HomeAssistant, entry: VideohubConfigEntry) ->
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     await entry.runtime_data.async_stop()
     return unloaded
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: VideohubConfigEntry) -> None:
+    """Drop the cached layout when the Videohub is removed."""
+    store: Store[dict] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}")
+    await store.async_remove()
+
+
+async def _async_options_updated(hass: HomeAssistant, entry: VideohubConfigEntry) -> None:
+    """Reload when the options change, since they decide the entity set."""
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
+@callback
+def _structure(client: VideohubClient) -> tuple:
+    """Return the part of the layout that decides which entities exist."""
+    return (
+        client.state.video_inputs,
+        client.state.video_outputs,
+        tuple(client.state.usable_outputs()),
+    )

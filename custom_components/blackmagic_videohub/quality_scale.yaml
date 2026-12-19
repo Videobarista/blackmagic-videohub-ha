@@ -1,0 +1,77 @@
+rules:
+  # Bronze
+  action-setup: done
+  appropriate-polling:
+    status: exempt
+    comment: |
+      The Videohub Ethernet Protocol pushes a status update to every connected
+      client, so the integration never polls.
+  brands: done
+  common-modules: done
+  config-flow-test-coverage: done
+  config-flow: done
+  dependency-transparency:
+    status: done
+    comment: No external requirements; the protocol client ships with the integration.
+  docs-actions: done
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions: done
+  entity-event-setup: done
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data: done
+  test-before-configure: done
+  test-before-setup: done
+  unique-config-entry: done
+
+  # Silver and above are not a goal for this integration yet.
+  action-exceptions: done
+  config-entry-unloading: done
+  docs-configuration-parameters: done
+  docs-installation-parameters: done
+  entity-unavailable: done
+  integration-owner: done
+  log-when-unavailable: done
+  parallel-updates: todo
+  reauthentication-flow:
+    status: exempt
+    comment: The protocol has no authentication.
+  test-coverage: todo
+  devices: done
+  diagnostics: done
+  discovery:
+    status: exempt
+    comment: |
+      The published protocol documents no discovery mechanism, so there is no
+      service type to filter on without guessing.
+  discovery-update-info:
+    status: exempt
+    comment: No discovery, see discovery.
+  docs-data-update: done
+  docs-examples: done
+  docs-known-limitations: done
+  docs-supported-devices: done
+  docs-supported-functions: done
+  docs-troubleshooting: done
+  docs-use-cases: done
+  dynamic-devices:
+    status: done
+    comment: |
+      The server resends every block when a different chassis is attached; the
+      integration reloads its entities when the port layout changes.
+  entity-category: done
+  entity-device-class: done
+  entity-disabled-by-default: todo
+  entity-translations: todo
+  exception-translations: todo
+  icon-translations: todo
+  reconfiguration-flow: done
+  repair-issues: todo
+  stale-devices:
+    status: exempt
+    comment: One config entry is one Videohub Server.
+  inject-websession:
+    status: exempt
+    comment: The integration uses a raw TCP connection, not HTTP.
+  strict-typing: todo

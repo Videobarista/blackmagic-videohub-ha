@@ -15,3 +15,9 @@ force_unlock:
     entity:
       integration: blackmagic_videohub
       domain: switch
+
+refresh:
+  target:
+    entity:
+      integration: blackmagic_videohub
+      domain: select

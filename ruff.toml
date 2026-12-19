@@ -1,0 +1,16 @@
+line-length = 100
+target-version = "py313"
+
+[lint]
+select = ["B", "E", "F", "I", "S", "UP", "W"]
+
+[lint.per-file-ignores]
+"tests/*" = ["S101"]
+
+[lint.isort]
+force-sort-within-sections = true
+known-first-party = ["homeassistant"]
+combine-as-imports = true
+
+[format]
+docstring-code-format = true

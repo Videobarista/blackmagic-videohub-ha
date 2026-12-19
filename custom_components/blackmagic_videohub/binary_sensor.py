@@ -24,7 +24,7 @@ async def async_setup_entry(
 
 
 class VideohubConnection(VideohubEntity, BinarySensorEntity):
-    """Whether the TCP connection to the Videohub Server is up."""
+    """Whether the connection to the Videohub Server is up."""
 
     _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
     _attr_entity_category = EntityCategory.DIAGNOSTIC
@@ -37,7 +37,7 @@ class VideohubConnection(VideohubEntity, BinarySensorEntity):
 
     @property
     def available(self) -> bool:
-        """Always available; that is the point of this entity."""
+        """Always available; reporting the outage is this entity's job."""
         return True
 
     @property

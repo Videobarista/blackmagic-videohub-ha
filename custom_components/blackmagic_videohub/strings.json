@@ -2,7 +2,18 @@
   "config": {
     "step": {
       "user": {
-        "description": "Enter the address of the Videohub or of the computer running Videohub Server.",
+        "description": "Enter the address of the Videohub, or of the computer running Videohub Server.",
+        "data": {
+          "host": "Host",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "IP address or hostname. Give the Videohub a fixed address, because the protocol reports no serial number.",
+          "port": "The Videohub Ethernet Protocol port. Leave this at 9990 unless you forward it."
+        }
+      },
+      "reconfigure": {
+        "description": "Change the address of this Videohub.",
         "data": {
           "host": "Host",
           "port": "Port"
@@ -11,10 +22,29 @@
     },
     "error": {
       "cannot_connect": "Failed to connect",
+      "invalid_host": "That is not a valid IP address or hostname",
       "no_device": "Connected to the Videohub Server, but no Videohub chassis is attached"
     },
     "abort": {
-      "already_configured": "This Videohub is already configured"
+      "already_configured": "This Videohub is already configured",
+      "reconfigure_successful": "The address was updated"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Videohub options",
+        "data": {
+          "monitor_only": "Monitor only",
+          "lock_switches": "Create a lock switch per output",
+          "hide_default_inputs": "Hide inputs that still have their default label"
+        },
+        "data_description": {
+          "monitor_only": "Follow the Videohub without ever changing it. Routing and locks become read-only, and no lock switches are created.",
+          "lock_switches": "Turn this off on a large chassis to halve the number of entities. Locks stay visible as an attribute of each output.",
+          "hide_default_inputs": "Keeps the dropdown short on a large router where only some inputs are patched. The input an output is currently watching is always listed."
+        }
+      }
     }
   },
   "services": {
@@ -31,6 +61,10 @@
     "force_unlock": {
       "name": "Force unlock",
       "description": "Releases a lock that is held by another client."
+    },
+    "refresh": {
+      "name": "Refresh",
+      "description": "Asks the Videohub to resend its labels, routing and locks."
     }
   }
 }

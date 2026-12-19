@@ -2,7 +2,18 @@
   "config": {
     "step": {
       "user": {
-        "description": "Vul het adres in van de Videohub of van de computer waarop Videohub Server draait.",
+        "description": "Vul het adres in van de Videohub, of van de computer waarop Videohub Server draait.",
+        "data": {
+          "host": "Host",
+          "port": "Poort"
+        },
+        "data_description": {
+          "host": "IP-adres of hostnaam. Geef de Videohub een vast adres, want het protocol meldt geen serienummer.",
+          "port": "De poort van het Videohub Ethernet Protocol. Laat dit op 9990 staan, tenzij je hem doorstuurt."
+        }
+      },
+      "reconfigure": {
+        "description": "Wijzig het adres van deze Videohub.",
         "data": {
           "host": "Host",
           "port": "Poort"
@@ -11,10 +22,29 @@
     },
     "error": {
       "cannot_connect": "Verbinden mislukt",
+      "invalid_host": "Dat is geen geldig IP-adres of hostnaam",
       "no_device": "Verbonden met de Videohub Server, maar er is geen Videohub-chassis aangesloten"
     },
     "abort": {
-      "already_configured": "Deze Videohub is al geconfigureerd"
+      "already_configured": "Deze Videohub is al geconfigureerd",
+      "reconfigure_successful": "Het adres is bijgewerkt"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Videohub-opties",
+        "data": {
+          "monitor_only": "Alleen meekijken",
+          "lock_switches": "Een lock-schakelaar per uitgang maken",
+          "hide_default_inputs": "Ingangen met hun standaardlabel verbergen"
+        },
+        "data_description": {
+          "monitor_only": "Volg de Videohub zonder hem ooit te wijzigen. Routering en locks worden alleen-lezen en er komen geen lock-schakelaars.",
+          "lock_switches": "Zet dit uit op een grote matrix om het aantal entiteiten te halveren. De lock blijft zichtbaar als attribuut van elke uitgang.",
+          "hide_default_inputs": "Houdt de dropdown kort op een grote router waar maar een deel van de ingangen gepatcht is. De ingang die een uitgang nu kijkt, staat er altijd in."
+        }
+      }
     }
   },
   "services": {
@@ -31,6 +61,10 @@
     "force_unlock": {
       "name": "Lock forceren opheffen",
       "description": "Heft een lock op die door een andere client is gezet."
+    },
+    "refresh": {
+      "name": "Verversen",
+      "description": "Vraagt de Videohub om labels, routering en locks opnieuw te sturen."
     }
   }
 }
