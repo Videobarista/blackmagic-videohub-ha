@@ -1,6 +1,7 @@
 # Testing on a real Videohub
 
-Everything in this integration has been tested against the bundled simulator,
+Everything in this integration has been tested against the bundled simulator
+(see [development.md](development.md)),
 which follows both the published protocol document (v2.3) and a capture of a
 real Smart Videohub CleanSwitch running protocol 2.8. This checklist is for
 the first session on real hardware: it confirms what the simulator cannot,

@@ -3,6 +3,13 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [0.3.1] - 2026-12-19
+
+### Changed
+- The README is written for people who own a Videohub. Notes for working on
+  the integration itself, including the simulator, moved to
+  `docs/development.md`.
+
 ## [0.3.0] - 2026-12-19
 
 Checked against a capture of a real Smart Videohub CleanSwitch running
