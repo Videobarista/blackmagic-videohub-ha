@@ -23,7 +23,8 @@
     "error": {
       "cannot_connect": "Verbinden mislukt",
       "invalid_host": "Dat is geen geldig IP-adres of hostnaam",
-      "no_device": "Verbonden met de Videohub Server, maar er is geen Videohub-chassis aangesloten"
+      "no_device": "Verbonden met de Videohub Server, maar er is geen Videohub-chassis aangesloten",
+      "wrong_device": "Op dat adres antwoordt een andere Videohub"
     },
     "abort": {
       "already_configured": "Deze Videohub is al geconfigureerd",

@@ -33,5 +33,6 @@ async def async_get_config_entry_diagnostics(
         "connected": client.connected,
         "monitor_only": client.monitor_only,
         "device_message": client.device_message,
-        "state": asdict(client.state),
+        # The unique id is the chassis' MAC address on the firmware seen so far.
+        "state": async_redact_data(asdict(client.state), TO_REDACT),
     }

@@ -1,21 +1,23 @@
 # Blackmagic Videohub for Home Assistant
 
-[![Version](https://img.shields.io/github/v/release/Videobarista/blackmagic-videohub-ha?label=version)](https://github.com/Videobarista/blackmagic-videohub-ha/releases)
-[![Ruff](https://github.com/Videobarista/blackmagic-videohub-ha/actions/workflows/ruff.yml/badge.svg?branch=main)](https://github.com/Videobarista/blackmagic-videohub-ha/actions/workflows/ruff.yml)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+[![Ruff workflow](https://github.com/Videobarista/blackmagic-videohub-ha/actions/workflows/ruff.yml/badge.svg?branch=main)](https://github.com/Videobarista/blackmagic-videohub-ha/actions/workflows/ruff.yml)
 [![Hassfest](https://github.com/Videobarista/blackmagic-videohub-ha/actions/workflows/hassfest.yml/badge.svg?branch=main)](https://github.com/Videobarista/blackmagic-videohub-ha/actions/workflows/hassfest.yml)
 [![HACS](https://github.com/Videobarista/blackmagic-videohub-ha/actions/workflows/hacs.yml/badge.svg?branch=main)](https://github.com/Videobarista/blackmagic-videohub-ha/actions/workflows/hacs.yml)
 [![CodeQL](https://github.com/Videobarista/blackmagic-videohub-ha/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Videobarista/blackmagic-videohub-ha/actions/workflows/codeql.yml)
+[![Local only](https://github.com/Videobarista/blackmagic-videohub-ha/actions/workflows/local-only.yml/badge.svg?branch=main)](https://github.com/Videobarista/blackmagic-videohub-ha/actions/workflows/local-only.yml)
+[![IoT class](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FVideobarista%2Fblackmagic-videohub-ha%2Fmain%2Fcustom_components%2Fblackmagic_videohub%2Fmanifest.json&query=%24.iot_class&label=IoT%20class&color=41BDF5)](#local-only)
+[![Quality scale: Bronze](https://img.shields.io/badge/quality%20scale-aligned%20with%20Bronze-cd7f32.svg)](#quality-scale)
 [![Tests](https://github.com/Videobarista/blackmagic-videohub-ha/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Videobarista/blackmagic-videohub-ha/actions/workflows/tests.yml)
-[![Code style: Ruff](https://img.shields.io/badge/code%20style-ruff-261230)](https://docs.astral.sh/ruff/)
-[![Local only](https://img.shields.io/badge/local-only-success)](#local-only)
-[![IoT class](https://img.shields.io/badge/IoT%20class-local%20push-success)](https://developers.home-assistant.io/docs/creating_integration_manifest#iot-class)
-[![Quality scale](https://img.shields.io/badge/quality%20scale-bronze%20aligned-cd7f32)](#quality-scale)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Videobarista/blackmagic-videohub-ha/badge)](https://scorecard.dev/viewer/?uri=github.com/Videobarista/blackmagic-videohub-ha)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/Videobarista/blackmagic-videohub-ha?sort=semver)](https://github.com/Videobarista/blackmagic-videohub-ha/releases)
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Videobarista&repository=blackmagic-videohub-ha&category=integration)
+[![Open your Home Assistant instance and open this repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Videobarista&repository=blackmagic-videohub-ha&category=integration)
 
 Control a Blackmagic Design Videohub SDI router from Home Assistant, over the
-Videohub Ethernet Protocol v2.3 (TCP port 9990).
+Videohub Ethernet Protocol (TCP port 9990), as published in v2.3 and as current
+firmware speaks it (protocol 2.8).
 
 Every video output becomes a dropdown that picks its input. That is the only
 direction a router works in: an input can feed many outputs, but an output has
@@ -125,8 +127,11 @@ connect, updates pushed to every client, ACK and NAK, and locks owned per
 client address.
 
 ```bash
-# A 20x20 on the default port
+# A 20x20 on the default port, behaving like current firmware (protocol 2.8)
 python3 tools/videohub_sim.py
+
+# Strictly as the published v2.3 document describes it
+python3 tools/videohub_sim.py --protocol 2.3
 
 # A 64x64 Universal Videohub with eight empty input slots
 python3 tools/videohub_sim.py --inputs 64 --outputs 64 --cards --missing-inputs 8
@@ -164,21 +169,36 @@ this is an alignment rather than an awarded tier.
 
 ## Local only
 
-The integration talks to the Videohub on your own network and to nothing else.
-No cloud service, no account, no telemetry, and no external Python packages:
-the protocol client ships with the integration.
+The integration talks to the Videohub on your own network and to nothing
+else: no cloud service, no account, no telemetry, and no external Python
+packages, because the protocol client ships with the integration.
+
+That is checked on every change, not just promised. The
+[Local only workflow](.github/workflows/local-only.yml) runs
+[`scripts/check_local_only.py`](scripts/check_local_only.py), which fails the
+build if the integration's manifest declares a cloud class or extra
+requirements, if any code opens a listener, webhook or HTTP client, if a
+connection is opened outside the protocol client, or if an internet address is
+hard-coded anywhere. The tests then confirm at runtime that the only
+connection goes to the address you configured.
 
 ## Known limitations
 
 - **Video outputs only.** Monitoring outputs, serial port routing, processing
   units and frame buffers are parsed and then ignored.
 - **Labels are read-only** in Home Assistant. Change them in Videohub Setup.
-- **No discovery.** The published protocol documents no discovery mechanism,
-  so there is no service type to filter on without guessing. Add the hub by
-  address.
-- **No serial number exists in the protocol**, so a config entry is keyed on
-  the address. Give the Videohub a fixed DHCP lease. The address can be
-  changed later with Reconfigure, without losing your entities.
+- **Not yet verified on physical hardware.** Everything is tested against a
+  protocol simulator modelled on both the published document and a capture of
+  a real unit. See [docs/hardware-test.md](docs/hardware-test.md).
+- **No discovery yet.** Blackmagic devices announce themselves on the
+  network, but the exact announcement a Videohub makes still has to be
+  confirmed on a real unit before Home Assistant can safely filter on it.
+  Until then, add the hub by address.
+- **Identity.** Current firmware (protocol 2.8) reports a unique id, and the
+  integration keys on it, so a changed IP address is recognised as the same
+  Videohub. Older firmware reports none; there the address is the identity,
+  so give the Videohub a fixed DHCP lease. Reconfigure changes the address
+  without losing your entities either way.
 - **No power control.** Videohubs have none over Ethernet.
 - The protocol has **no authentication and no encryption**. Anyone on the same
   network can route your signals; that is a property of the device, not of

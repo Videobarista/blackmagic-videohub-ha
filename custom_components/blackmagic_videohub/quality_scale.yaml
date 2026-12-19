@@ -41,13 +41,14 @@ rules:
   devices: done
   diagnostics: done
   discovery:
-    status: exempt
+    status: todo
     comment: |
-      The published protocol documents no discovery mechanism, so there is no
-      service type to filter on without guessing.
+      Blackmagic devices announce _blackmagic._tcp with a class property. The
+      value a Videohub uses has to be confirmed on hardware before filtering
+      on it; see docs/hardware-test.md.
   discovery-update-info:
-    status: exempt
-    comment: No discovery, see discovery.
+    status: todo
+    comment: Follows discovery. The unique id already handles a changed address.
   docs-data-update: done
   docs-examples: done
   docs-known-limitations: done

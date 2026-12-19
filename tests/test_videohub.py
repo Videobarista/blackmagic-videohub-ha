@@ -179,3 +179,121 @@ def test_layout_round_trip() -> None:
     assert cold.video_outputs == 4
     assert cold.output_label(0) == "PGM"
     assert cold.usable_outputs() == [0, 1, 2]
+
+
+# A protocol 2.8 dump laid out like the capture of a real Smart Videohub
+# CleanSwitch 12x12: unique id and friendly name, locks before routing, then
+# CONFIGURATION and an END PRELUDE marker.
+DUMP_28 = "\n".join(
+    [
+        "PROTOCOL PREAMBLE:",
+        "Version: 2.8",
+        "",
+        "VIDEOHUB DEVICE:",
+        "Device present: true",
+        "Model name: Smart Videohub CleanSwitch 12x12",
+        "Friendly name: Studio router",
+        "Unique ID: 7c2e0d0000aa",
+        "Video inputs: 2",
+        "Video processing units: 0",
+        "Video outputs: 2",
+        "Video monitoring outputs: 0",
+        "Serial ports: 0",
+        "",
+        "INPUT LABELS:",
+        "0 HyperDeck 1",
+        "1 Camera 1",
+        "",
+        "OUTPUT LABELS:",
+        "0 Teranex AV 1",
+        "1 SmartScope Duo",
+        "",
+        "VIDEO OUTPUT LOCKS:",
+        "0 U",
+        "1 U",
+        "",
+        "VIDEO OUTPUT ROUTING:",
+        "0 1",
+        "1 0",
+        "",
+        "CONFIGURATION:",
+        "Take Mode: false",
+        "",
+        "END PRELUDE:",
+        "",
+        "",
+    ]
+)
+
+
+def test_protocol_28_dump_parsed() -> None:
+    """Newer firmware's identity, name and configuration are read."""
+    client = VideohubClient("192.0.2.10")
+    feed(client, DUMP_28)
+    state = client.state
+    assert state.protocol_version == "2.8"
+    assert state.unique_id == "7C2E0D0000AA"  # normalised to upper case
+    assert state.friendly_name == "Studio router"
+    assert state.display_name == "Studio router"
+    assert state.take_mode is False
+    assert state.routing == {0: 1, 1: 0}
+    assert state.locks == {0: "U", 1: "U"}
+
+
+def test_display_name_falls_back_to_model() -> None:
+    """Without a friendly name the model names the hub."""
+    client = VideohubClient("192.0.2.10")
+    feed(client, DUMP)
+    assert client.state.friendly_name is None
+    assert client.state.display_name == "Blackmagic Smart Videohub"
+
+
+def test_dump_complete_waits_for_routing_when_locks_come_first() -> None:
+    """On 2.8 firmware locks arrive first; the dump is not done until routing."""
+    client = VideohubClient("192.0.2.10")
+    head, _, _ = DUMP_28.partition("VIDEO OUTPUT ROUTING:")
+    feed(client, head)
+    assert client.state.locks == {0: "U", 1: "U"}
+    assert not client._dumped.is_set()
+    feed(client, "VIDEO OUTPUT ROUTING:\n0 1\n1 0\n\n")
+    assert client._dumped.is_set()
+
+
+def test_dump_complete_in_published_order() -> None:
+    """On 2.3 firmware routing comes first; the dump is done after the locks."""
+    client = VideohubClient("192.0.2.10")
+    head, _, _ = DUMP.partition("VIDEO OUTPUT LOCKS:")
+    feed(client, head)
+    assert client.state.routing
+    assert not client._dumped.is_set()
+    feed(client, "VIDEO OUTPUT LOCKS:\n0 U\n\n")
+    assert client._dumped.is_set()
+
+
+def test_end_prelude_completes_the_dump() -> None:
+    """The END PRELUDE marker ends the dump whatever came before it."""
+    client = VideohubClient("192.0.2.10")
+    feed(client, "PROTOCOL PREAMBLE:\nVersion: 2.8\n\nEND PRELUDE:\n\n")
+    assert client._dumped.is_set()
+
+
+def test_bad_unique_id_is_ignored() -> None:
+    """A unique id that is not a short run of letters and digits is not trusted."""
+    client = VideohubClient("192.0.2.10")
+    for bad in ("", "a b c d", "x" * 64, "7C2E;rm", "ab"):
+        feed(
+            client,
+            "VIDEOHUB DEVICE:\nDevice present: true\nModel name: Hub\n"
+            f"Unique ID: {bad}\nVideo inputs: 1\nVideo outputs: 1\n\n",
+        )
+        assert client.state.unique_id is None, bad
+
+
+def test_layout_keeps_identity() -> None:
+    """The cached layout carries the unique id and friendly name."""
+    client = VideohubClient("192.0.2.10")
+    feed(client, DUMP_28)
+    cold = VideohubState()
+    cold.apply_layout(client.state.layout())
+    assert cold.unique_id == "7C2E0D0000AA"
+    assert cold.display_name == "Studio router"

@@ -104,3 +104,47 @@ async def test_diagnostics(hass: HomeAssistant, setup_integration) -> None:
     assert data["state"]["video_outputs"] == 4
     assert data["entry"]["data"]["host"] == REDACTED
     assert data["entry"]["unique_id"] == REDACTED
+
+
+async def test_entry_adopts_the_device_unique_id(
+    hass: HomeAssistant, config_entry: MockConfigEntry, fake_client: FakeClient
+) -> None:
+    """An entry made before 0.3.0 (keyed on the address) moves to the device id."""
+    fake_client.state.unique_id = "7C2E0D0000AA"
+    config_entry.add_to_hass(hass)
+    assert config_entry.unique_id == fake_client.host
+    with patch("custom_components.blackmagic_videohub.VideohubClient", return_value=fake_client):
+        await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+    assert config_entry.unique_id == "7C2E0D0000AA"
+
+
+async def test_entry_keeps_its_id_when_another_owns_the_device(
+    hass: HomeAssistant, config_entry: MockConfigEntry, fake_client: FakeClient
+) -> None:
+    """The device id is not taken from an entry that already holds it."""
+    fake_client.state.unique_id = "7C2E0D0000AA"
+    MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="7C2E0D0000AA",
+        data={"host": "192.0.2.99", "port": 9990},
+    ).add_to_hass(hass)
+    config_entry.add_to_hass(hass)
+    with patch("custom_components.blackmagic_videohub.VideohubClient", return_value=fake_client):
+        await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+    assert config_entry.unique_id == fake_client.host
+
+
+async def test_diagnostics_redact_the_device_id(hass: HomeAssistant, setup_integration) -> None:
+    """The unique id (a MAC address) never appears in diagnostics."""
+    from custom_components.blackmagic_videohub.diagnostics import (
+        async_get_config_entry_diagnostics,
+    )
+    from homeassistant.components.diagnostics import REDACTED
+
+    setup_integration.state.unique_id = "7C2E0D0000AA"
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    data = await async_get_config_entry_diagnostics(hass, entry)
+    assert data["state"]["unique_id"] == REDACTED
+    assert "7C2E0D0000AA" not in str(data)

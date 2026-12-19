@@ -3,6 +3,11 @@
 Standalone on purpose: no Home Assistant imports, so this module can be
 reused or split off into its own package later.
 
+Written against the published protocol v2.3 and checked against a capture of
+a real Smart Videohub CleanSwitch running protocol 2.8, which adds a unique
+id, a friendly name, a CONFIGURATION block and an END PRELUDE marker, and
+sends its locks before its routing.
+
 The Videohub Server pushes a status update to every connected client whenever
 a route, label or lock changes, so this client never polls. It keeps one TCP
 connection open, mirrors the server state, and treats everything the device
@@ -61,6 +66,13 @@ BLOCK_ROUTING = "VIDEO OUTPUT ROUTING"
 BLOCK_LOCKS = "VIDEO OUTPUT LOCKS"
 BLOCK_INPUT_STATUS = "VIDEO INPUT STATUS"
 BLOCK_OUTPUT_STATUS = "VIDEO OUTPUT STATUS"
+BLOCK_CONFIGURATION = "CONFIGURATION"
+BLOCK_END_PRELUDE = "END PRELUDE"
+
+# Newer firmware reports a unique id (the chassis' MAC address on the units
+# seen so far). Anything that is not a short run of letters and digits is
+# ignored rather than trusted as an identity.
+_UNIQUE_ID = re.compile(r"^[A-Za-z0-9]{4,32}$")
 
 # Labels a Videohub ships with, which mean "nothing is patched here yet".
 _DEFAULT_LABEL = re.compile(r"^(?:input|output|monitor(?:ing)?)\s*0*(\d+)$", re.IGNORECASE)
@@ -85,6 +97,10 @@ class VideohubState:
     protocol_version: str | None = None
     present: str | None = None
     model_name: str | None = None
+    # Protocol 2.8 and later; None on firmware that does not report them.
+    unique_id: str | None = None
+    friendly_name: str | None = None
+    take_mode: bool | None = None
     video_inputs: int = 0
     video_outputs: int = 0
     input_labels: dict[int, str] = field(default_factory=dict)
@@ -99,6 +115,11 @@ class VideohubState:
     def device_present(self) -> bool:
         """Return True when a usable chassis is attached to the server."""
         return self.present == PRESENT_TRUE
+
+    @property
+    def display_name(self) -> str:
+        """Return the name the user gave the hub, else its model."""
+        return self.friendly_name or self.model_name or "Videohub"
 
     def input_label(self, index: int) -> str:
         """Return an input's label, with a fallback for an empty one."""
@@ -142,6 +163,8 @@ class VideohubState:
         """Return what decides the entity set, for caching between restarts."""
         return {
             "model_name": self.model_name,
+            "unique_id": self.unique_id,
+            "friendly_name": self.friendly_name,
             "video_inputs": self.video_inputs,
             "video_outputs": self.video_outputs,
             "input_labels": {str(k): v for k, v in self.input_labels.items()},
@@ -154,6 +177,9 @@ class VideohubState:
         """Restore a cached layout, so entities exist while the hub is off."""
         model = stored.get("model_name")
         self.model_name = model if isinstance(model, str) else None
+        self.unique_id = _unique_id(stored.get("unique_id"))
+        friendly = stored.get("friendly_name")
+        self.friendly_name = _text(friendly) if isinstance(friendly, str) else None
         self.video_inputs = _clamp_ports(stored.get("video_inputs"))
         self.video_outputs = _clamp_ports(stored.get("video_outputs"))
         for key, target in (
@@ -192,6 +218,9 @@ class VideohubClient:
         self._pending: asyncio.Future[bool] | None = None
         self._command_lock = asyncio.Lock()
         self._dumped = asyncio.Event()
+        # Blocks seen since this connection opened, to tell when the initial
+        # dump is complete whatever order the firmware sends it in.
+        self._seen: set[str] = set()
         self._lost = asyncio.Event()
         self._stopping = False
         self._listeners: list[Callable[[], None]] = []
@@ -296,6 +325,7 @@ class VideohubClient:
         self._reader_task = self._keepalive_task = None
 
         self._dumped.clear()
+        self._seen.clear()
         self._lost.clear()
         try:
             self._reader, self._writer = await asyncio.wait_for(
@@ -483,18 +513,34 @@ class VideohubClient:
             self._parse_routing(body)
         elif name == BLOCK_LOCKS:
             self._parse_locks(body)
-            # Locks are the last block of the dump on every Videohub that has
-            # video outputs, so the mirror is complete once they arrive.
-            self._dumped.set()
         elif name == BLOCK_INPUT_STATUS:
             self._parse_status(body, self.state.input_status)
         elif name == BLOCK_OUTPUT_STATUS:
             self._parse_status(body, self.state.output_status)
+        elif name == BLOCK_CONFIGURATION:
+            take_mode = _kv(body).get("Take Mode", "").strip().lower()
+            self.state.take_mode = {"true": True, "false": False}.get(take_mode)
+        elif name == BLOCK_END_PRELUDE:
+            changed = False
         else:
             changed = False  # A block we do not use; ignored to the blank line.
 
+        self._seen.add(name)
+        self._check_dump_complete()
         if changed:
             self._notify()
+
+    def _check_dump_complete(self) -> None:
+        """Release the initial-dump wait once routing and locks are both known.
+
+        Protocol 2.3 sends routing before locks; a 2.8 CleanSwitch sends locks
+        first and ends with END PRELUDE. Waiting for both, or for the marker,
+        means no entity starts without knowing what it is watching.
+        """
+        if self._dumped.is_set():
+            return
+        if BLOCK_END_PRELUDE in self._seen or {BLOCK_ROUTING, BLOCK_LOCKS} <= self._seen:
+            self._dumped.set()
 
     def _parse_device(self, values: dict[str, str]) -> None:
         """Store the device information block."""
@@ -516,6 +562,8 @@ class VideohubClient:
             return
 
         self.state.model_name = _text(values.get("Model name"))
+        self.state.friendly_name = _text(values.get("Friendly name"))
+        self.state.unique_id = _unique_id(values.get("Unique ID"))
         self.state.video_inputs = self._ports(values.get("Video inputs"), "inputs")
         self.state.video_outputs = self._ports(values.get("Video outputs"), "outputs")
 
@@ -634,6 +682,16 @@ def _text(value: str | None) -> str | None:
         return None
     trimmed = value.strip()[:MAX_LABEL_LENGTH]
     return trimmed or None
+
+
+def _unique_id(value: object) -> str | None:
+    """Return a device's unique id in upper case, or None when it looks wrong."""
+    if not isinstance(value, str):
+        return None
+    cleaned = value.strip()
+    if not _UNIQUE_ID.match(cleaned):
+        return None
+    return cleaned.upper()
 
 
 def _clamp_ports(value: object) -> int:

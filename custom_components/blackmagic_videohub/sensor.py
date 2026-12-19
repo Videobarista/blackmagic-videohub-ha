@@ -161,6 +161,7 @@ class VideohubRoutingSensor(VideohubEntity, SensorEntity):
             "output_labels": {
                 str(i + 1): state.output_label(i) for i in range(state.video_outputs)
             },
+            "take_mode": state.take_mode,
             "locked_outputs": [
                 index + 1 for index in state.usable_outputs() if state.locks.get(index, "U") != "U"
             ],

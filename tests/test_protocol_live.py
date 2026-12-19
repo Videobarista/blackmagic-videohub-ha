@@ -56,7 +56,7 @@ async def test_dump_and_route(unused_tcp_port: int) -> None:
     try:
         await client.async_start()
         assert client.connected
-        assert client.state.protocol_version == "2.3"
+        assert client.state.protocol_version == "2.8"  # the simulator default
         assert (client.state.video_inputs, client.state.video_outputs) == (20, 20)
         assert len(client.state.locks) == 20
 
@@ -198,3 +198,25 @@ async def test_reconnects_after_the_hub_returns(unused_tcp_port: int, quick_back
         await stop_sim(server2)
     finally:
         await client.async_stop()
+
+
+@pytest.mark.parametrize("protocol", ["2.3", "2.8"])
+async def test_routing_known_when_start_returns(unused_tcp_port: int, protocol: str) -> None:
+    """Entities never start without routing, whichever order the dump uses."""
+    _hub, server = await start_sim(
+        unused_tcp_port, "--protocol", protocol, "--inputs", "6", "--outputs", "6"
+    )
+    client = VideohubClient("127.0.0.1", unused_tcp_port)
+    try:
+        await client.async_start()
+        # No sleep: the state must be complete the moment start returns.
+        assert len(client.state.routing) == 6
+        assert len(client.state.locks) == 6
+        if protocol == "2.8":
+            assert client.state.unique_id == "7C2E0D0000AA"
+            assert client.state.take_mode is False
+        else:
+            assert client.state.unique_id is None
+    finally:
+        await client.async_stop()
+        await stop_sim(server)

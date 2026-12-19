@@ -3,6 +3,38 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-19
+
+Checked against a capture of a real Smart Videohub CleanSwitch running
+protocol 2.8, which behaves differently from the published v2.3 document.
+
+### Added
+- The Videohub's own unique id (protocol 2.8) is used as its identity, so a
+  changed IP address is recognised as the same hub. Existing entries switch
+  to it automatically the next time they connect.
+- The friendly name set on the Videohub names the device when it is added.
+- Take Mode from the CONFIGURATION block, as an attribute of the Routing
+  sensor and in diagnostics.
+- Reconfigure refuses an address where a different Videohub answers.
+- The simulator speaks protocol 2.8 by default, like current firmware, and
+  `--protocol 2.3` for the published behaviour.
+- `docs/hardware-test.md`, a checklist for the first test on a real unit.
+- Local only check, OpenSSF Scorecard, and a release workflow that attaches a
+  zip with signed build provenance to every release.
+- Dependabot also keeps the test and lint tools up to date.
+
+### Fixed
+- The initial state was considered complete as soon as the locks arrived. On
+  2.8 firmware the locks come before the routing, so entities could start
+  without knowing their input. The integration now waits for both, or for
+  the END PRELUDE marker.
+- Reconfigure refused every new address for a hub keyed on its address.
+
+### Changed
+- Ruff runs at a pinned version; every checkout runs without stored
+  credentials; the HACS and hassfest actions are pinned to a commit.
+- Diagnostics leave out the unique id.
+
 ## [0.2.1] - 2026-12-19
 
 ### Fixed

@@ -13,8 +13,12 @@ client, a device that disappears, and routes changed by other software.
 
 Examples
 --------
-    # A 20x20 Smart Videohub on the default port
+    # A 20x20 Smart Videohub on the default port, speaking protocol 2.8 the way
+    # a real CleanSwitch does (unique id, locks before routing, END PRELUDE)
     python3 videohub_sim.py
+
+    # The same, but strictly as the published v2.3 document describes it
+    python3 videohub_sim.py --protocol 2.3
 
     # A 64x64 Universal Videohub with two empty input cards
     python3 videohub_sim.py --inputs 64 --outputs 64 \
@@ -37,7 +41,7 @@ import contextlib
 import random
 import sys
 
-PROTOCOL_VERSION = "2.3"
+PROTOCOL_VERSIONS = ("2.3", "2.8")
 
 LOCK_UNLOCKED = "U"
 LOCK_OWNED = "O"
@@ -72,6 +76,14 @@ class Hub:
         """Build the initial state from the command line."""
         self.args = args
         self.model = args.model
+        self.protocol = args.protocol
+        # Protocol 2.8, as captured from a real Smart Videohub CleanSwitch:
+        # unique id and friendly name in the device block, locks sent before
+        # routing, then CONFIGURATION and an END PRELUDE marker.
+        self.modern = args.protocol != "2.3"
+        self.unique_id = args.unique_id
+        self.friendly_name = args.friendly_name or args.model
+        self.take_mode = False
         self.present = args.device_present
         self.inputs = args.inputs
         self.outputs = args.outputs
@@ -143,6 +155,11 @@ class Hub:
         lines = [
             "Device present: true",
             f"Model name: {self.model}",
+            *(
+                [f"Friendly name: {self.friendly_name}", f"Unique ID: {self.unique_id}"]
+                if self.modern
+                else []
+            ),
             f"Video inputs: {self.inputs}",
             "Video processing units: 0",
             f"Video outputs: {self.outputs}",
@@ -163,13 +180,20 @@ class Hub:
             out.append(LOCK_OWNED if mine else LOCK_LOCKED)
         return out
 
+    def preamble(self) -> str:
+        """Render the PROTOCOL PREAMBLE block."""
+        return self.block("PROTOCOL PREAMBLE", [f"Version: {self.protocol}"])
+
+    def configuration(self) -> str:
+        """Render the CONFIGURATION block (protocol 2.8)."""
+        return self.block("CONFIGURATION", [f"Take Mode: {str(self.take_mode).lower()}"])
+
     def dump(self, client: Client) -> str:
         """Render the full status dump sent on connect."""
-        parts = [
-            self.block("PROTOCOL PREAMBLE", [f"Version: {PROTOCOL_VERSION}"]),
-            self.device_block(),
-        ]
+        parts = [self.preamble(), self.device_block()]
         if self.present != "true":
+            if self.modern:
+                parts.append(self.block("END PRELUDE", []))
             return "".join(parts)
 
         parts.append(self.indexed("INPUT LABELS", self.input_labels))
@@ -179,29 +203,32 @@ class Hub:
         if self.serials:
             parts.append(self.indexed("SERIAL PORT LABELS", self.serial_labels))
 
-        parts.append(self.indexed("VIDEO OUTPUT ROUTING", self.routing))
+        routing = [self.indexed("VIDEO OUTPUT ROUTING", self.routing)]
         if self.monitors:
-            parts.append(self.indexed("VIDEO MONITORING OUTPUT ROUTING", self.monitor_routing))
+            routing.append(self.indexed("VIDEO MONITORING OUTPUT ROUTING", self.monitor_routing))
         if self.serials:
-            parts.append(self.indexed("SERIAL PORT ROUTING", self.serial_routing))
+            routing.append(self.indexed("SERIAL PORT ROUTING", self.serial_routing))
 
-        parts.append(
-            self.indexed("VIDEO OUTPUT LOCKS", self.locks_for(client, "video", self.locks))
-        )
+        locks = [self.indexed("VIDEO OUTPUT LOCKS", self.locks_for(client, "video", self.locks))]
         if self.monitors:
-            parts.append(
+            locks.append(
                 self.indexed(
                     "MONITORING OUTPUT LOCKS",
                     self.locks_for(client, "monitor", self.monitor_locks),
                 )
             )
         if self.serials:
-            parts.append(
+            locks.append(
                 self.indexed(
                     "SERIAL PORT LOCKS",
                     self.locks_for(client, "serial", self.serial_locks),
                 )
             )
+
+        # The published v2.3 order is routing then locks; the captured 2.8
+        # CleanSwitch sends its locks first. A client must cope with both.
+        parts.extend(locks + routing if self.modern else routing + locks)
+        if self.serials:
             parts.append(self.indexed("SERIAL PORT DIRECTIONS", self.serial_dirs))
 
         if self.cards:
@@ -209,6 +236,10 @@ class Hub:
             parts.append(self.indexed("VIDEO OUTPUT STATUS", self.output_status))
             if self.serials:
                 parts.append(self.indexed("SERIAL PORT STATUS", self.serial_status))
+
+        if self.modern:
+            parts.append(self.configuration())
+            parts.append(self.block("END PRELUDE", []))
 
         return "".join(parts)
 
@@ -330,11 +361,10 @@ class Client:
             self.send("ACK\n\n")
             return
 
-        if name not in WRITABLE and name not in {
-            "PROTOCOL PREAMBLE",
-            "VIDEOHUB DEVICE",
-            "VIDEO INPUT STATUS",
-        }:
+        known = {"PROTOCOL PREAMBLE", "VIDEOHUB DEVICE", "VIDEO INPUT STATUS"}
+        if self.hub.modern:
+            known.add("CONFIGURATION")
+        if name not in WRITABLE and name not in known:
             log(f"  NAK (unknown block): {name}")
             self.send("NAK\n\n")
             return
@@ -393,6 +423,7 @@ class Client:
                 body, "SERIAL PORT LABELS", self.hub.serial_labels
             ),
             "SERIAL PORT DIRECTIONS": lambda: self.set_directions(body),
+            "CONFIGURATION": lambda: self.set_configuration(body),
         }
 
         handler = handlers.get(name)
@@ -407,7 +438,7 @@ class Client:
         """Resend one block in full."""
         hub = self.hub
         if name == "PROTOCOL PREAMBLE":
-            self.send(hub.block("PROTOCOL PREAMBLE", [f"Version: {PROTOCOL_VERSION}"]))
+            self.send(hub.preamble())
         elif name == "VIDEOHUB DEVICE":
             self.send(hub.device_block())
         elif name == "INPUT LABELS":
@@ -432,6 +463,8 @@ class Client:
             self.send(hub.indexed(name, hub.locks_for(self, "serial", hub.serial_locks)))
         elif name == "SERIAL PORT DIRECTIONS":
             self.send(hub.indexed(name, hub.serial_dirs))
+        elif name == "CONFIGURATION" and hub.modern:
+            self.send(hub.configuration())
         elif name == "VIDEO INPUT STATUS" and hub.cards:
             self.send(hub.indexed(name, hub.input_status))
         log(f"  resent {name}")
@@ -547,6 +580,26 @@ class Client:
             log(f"  {name}: {changes}")
             self.hub.push(name, changes)
 
+    def set_configuration(self, body: list[str]) -> None:
+        """Apply a CONFIGURATION change (Take Mode, protocol 2.8)."""
+        values = {}
+        for line in body:
+            key, separator, value = line.partition(":")
+            if separator:
+                values[key.strip()] = value.strip().lower()
+        take_mode = values.get("Take Mode")
+        if take_mode not in {"true", "false"}:
+            log(f"  NAK (bad configuration): {body!r}")
+            self.send("NAK\n\n")
+            return
+        self.send("ACK\n\n")
+        new = take_mode == "true"
+        if new != self.hub.take_mode:
+            self.hub.take_mode = new
+            log(f"  CONFIGURATION: Take Mode {take_mode}")
+            for client in list(self.hub.clients):
+                client.send(self.hub.configuration())
+
     def set_directions(self, body: list[str]) -> None:
         """Apply a serial port direction change."""
         changes: dict[int, object] = {}
@@ -605,6 +658,22 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--host", default="0.0.0.0", help="address to listen on")  # noqa: S104
     parser.add_argument("--port", type=int, default=9990, help="port to listen on")
     parser.add_argument("--model", default="Blackmagic Smart Videohub 20 x 20")
+    parser.add_argument(
+        "--protocol",
+        default="2.8",
+        choices=PROTOCOL_VERSIONS,
+        help="2.8 behaves like current firmware, 2.3 like the published document",
+    )
+    parser.add_argument(
+        "--unique-id",
+        default="7C2E0D0000AA",
+        help="unique id reported with protocol 2.8 (a made-up MAC address)",
+    )
+    parser.add_argument(
+        "--friendly-name",
+        default=None,
+        help="friendly name reported with protocol 2.8 (default: the model)",
+    )
     parser.add_argument("--inputs", type=int, default=20)
     parser.add_argument("--outputs", type=int, default=20)
     parser.add_argument("--monitoring-outputs", type=int, default=0)
@@ -657,7 +726,7 @@ async def main(argv: list[str] | None = None) -> int:
     hub = Hub(args)
     server = await asyncio.start_server(lambda r, w: Client(hub, r, w).run(), args.host, args.port)
     where = ", ".join(str(s.getsockname()) for s in server.sockets or [])
-    log(f"Videohub simulator v{PROTOCOL_VERSION} listening on {where}")
+    log(f"Videohub simulator (protocol {hub.protocol}) listening on {where}")
     log(f"  {hub.model}: {hub.inputs} in x {hub.outputs} out, device present: {hub.present}")
     if hub.cards:
         missing = sum(1 for s in hub.input_status if s == "None")

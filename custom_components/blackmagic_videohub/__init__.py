@@ -63,6 +63,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: VideohubConfigEntry) -> 
     entry.runtime_data = client
 
     if client.connected:
+        _async_adopt_unique_id(hass, entry, client)
         layout = client.state.layout()
         if layout != stored:
             await store.async_save(layout)
@@ -108,6 +109,27 @@ async def async_remove_entry(hass: HomeAssistant, entry: VideohubConfigEntry) ->
 async def _async_options_updated(hass: HomeAssistant, entry: VideohubConfigEntry) -> None:
     """Reload when the options change, since they decide the entity set."""
     await hass.config_entries.async_reload(entry.entry_id)
+
+
+@callback
+def _async_adopt_unique_id(
+    hass: HomeAssistant, entry: VideohubConfigEntry, client: VideohubClient
+) -> None:
+    """Key an entry on the chassis' own id once the firmware reports one.
+
+    Entries made before 0.3.0, or for firmware without a unique id, are keyed
+    on the address. Switching to the device's id means a later IP change is
+    recognised as the same Videohub instead of becoming a new one.
+    """
+    unique_id = client.state.unique_id
+    if not unique_id or entry.unique_id == unique_id:
+        return
+    if entry.unique_id not in (None, entry.data.get(CONF_HOST)):
+        return  # Already keyed on a device id; never re-key silently.
+    if hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, unique_id):
+        return  # Another entry already owns this chassis.
+    _LOGGER.debug("Keying the Videohub at %s on its unique id", client.host)
+    hass.config_entries.async_update_entry(entry, unique_id=unique_id)
 
 
 @callback
