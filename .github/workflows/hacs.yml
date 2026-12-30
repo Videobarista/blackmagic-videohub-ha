@@ -16,9 +16,27 @@ jobs:
     name: HACS validation
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa # main (runs the latest HACS image)
-        with:
-          category: integration
+      # Runs the image behind hacs/action directly, so a warning fails the job
+      # as well as an error. The action logs every finding as
+      # "::<LEVEL>:: <message>"; a plain run of the action stays green on
+      # warnings (such as a missing manifest category), the store check does not.
+      #
+      # The image is deliberately not pinned: the validation must follow the
+      # current HACS rules, and the token only has read access.
+      - name: Run HACS validation
+        env:
+          INPUT_GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          docker run --rm \
+            -e INPUT_GITHUB_TOKEN \
+            -e INPUT_CATEGORY=integration \
+            -e GITHUB_REPOSITORY \
+            -e GITHUB_ACTOR \
+            -e GITHUB_EVENT_PATH=/github/workflow/event.json \
+            -v "$GITHUB_EVENT_PATH:/github/workflow/event.json:ro" \
+            ghcr.io/hacs/action:main 2>&1 | tee "$RUNNER_TEMP/hacs.log"
+          if grep -E "^::(WARNING|ERROR)::" "$RUNNER_TEMP/hacs.log"; then
+            echo "::error::HACS validation reported a warning or an error; the store check fails on both."
+            exit 1
+          fi

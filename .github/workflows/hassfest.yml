@@ -19,4 +19,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235 # master (runs the latest hassfest image)
+
+      # Runs hassfest the way the HACS store does for a new repository, and
+      # fails on any warning as well as on errors. For a custom integration
+      # hassfest only warns (for example about a file in brand/ that Home
+      # Assistant does not use), which keeps a plain run green; the store
+      # check turns that into a failure, so this job does the same.
+      #
+      # The image is deliberately not pinned: hassfest must follow the
+      # current Home Assistant rules, and the job only has read access.
+      - name: Run hassfest
+        run: |
+          set -o pipefail
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE/custom_components/blackmagic_videohub:/github/workspace/custom_components/blackmagic_videohub:ro" \
+            ghcr.io/home-assistant/hassfest:latest 2>&1 | tee "$RUNNER_TEMP/hassfest.log"
+          if grep -F "[WARNING]" "$RUNNER_TEMP/hassfest.log"; then
+            echo "::error::hassfest reported a warning; the HACS store check fails on it."
+            exit 1
+          fi
