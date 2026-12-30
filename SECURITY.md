@@ -11,13 +11,23 @@ The most recent release is the only supported version.
 
 ## Reporting a vulnerability
 
-Please report security issues privately through
+Please report security vulnerabilities privately through
 [GitHub Security Advisories](https://github.com/Videobarista/blackmagic-videohub-ha/security/advisories/new)
-rather than in a public issue.
+rather than in a public issue. Include the integration version, what you did,
+and what happened.
 
-Expect an acknowledgement within a few days. Because this is a hobby project
-maintained in spare time, a fix may take longer; the advisory will be kept up
-to date in the meantime.
+This is a hobby project maintained in spare time. What you can expect:
+
+- an acknowledgement of your report within 7 days;
+- a first assessment of the vulnerability within 30 days;
+- updates in the advisory while a fix is being worked on.
+
+## Disclosure policy
+
+Vulnerabilities are handled through coordinated disclosure. The advisory is
+published once a fixed release is out, and no later than 90 days after the
+report, unless we agree on another date. Reporters are credited in the
+advisory, unless they prefer not to be.
 
 ## Scope
 
