@@ -1,10 +1,11 @@
 # Blackmagic Videohub for Home Assistant
 
-<!-- ha-marketplace:exclude-start -->
+⭐ **Using or liking this integration? Give it a star on [GitHub](https://github.com/Videobarista/blackmagic-videohub-ha)**, it helps others find it.
+
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Ruff workflow](https://github.com/Videobarista/blackmagic-videohub-ha/actions/workflows/ruff.yml/badge.svg?branch=main)](https://github.com/Videobarista/blackmagic-videohub-ha/actions/workflows/ruff.yml)
 [![Hassfest](https://github.com/Videobarista/blackmagic-videohub-ha/actions/workflows/hassfest.yml/badge.svg?branch=main)](https://github.com/Videobarista/blackmagic-videohub-ha/actions/workflows/hassfest.yml)
-[![HACS](https://github.com/Videobarista/blackmagic-videohub-ha/actions/workflows/hacs.yml/badge.svg?branch=main)](https://github.com/Videobarista/blackmagic-videohub-ha/actions/workflows/hacs.yml)
+[![Marketplace validation](https://github.com/Videobarista/blackmagic-videohub-ha/actions/workflows/hacs.yml/badge.svg?branch=main)](https://github.com/Videobarista/blackmagic-videohub-ha/actions/workflows/hacs.yml)
 [![CodeQL](https://github.com/Videobarista/blackmagic-videohub-ha/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Videobarista/blackmagic-videohub-ha/actions/workflows/codeql.yml)
 [![Local only](https://github.com/Videobarista/blackmagic-videohub-ha/actions/workflows/local-only.yml/badge.svg?branch=main)](https://github.com/Videobarista/blackmagic-videohub-ha/actions/workflows/local-only.yml)
 [![IoT class](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FVideobarista%2Fblackmagic-videohub-ha%2Fmain%2Fcustom_components%2Fblackmagic_videohub%2Fmanifest.json&query=%24.iot_class&label=IoT%20class&color=41BDF5)](#local-only)
@@ -14,7 +15,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/Videobarista/blackmagic-videohub-ha?sort=semver)](https://github.com/Videobarista/blackmagic-videohub-ha/releases)
 
-[![Open your Home Assistant instance and open this repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Videobarista&repository=blackmagic-videohub-ha&category=integration)
+<!-- ha-marketplace:exclude-start -->
+[![Open this repository in the Home Assistant Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Videobarista&repository=blackmagic-videohub-ha&category=integration)
 <!-- ha-marketplace:exclude-end -->
 
 Control a Blackmagic Design Videohub SDI router from Home Assistant, over the
@@ -182,9 +184,11 @@ automation:
 Requires Home Assistant 2025.11 or newer.
 
 <!-- ha-marketplace:exclude-start -->
-HACS, then the three-dot menu, **Custom repositories**, paste this
-repository's URL and pick category **Integration**. Install and restart Home
-Assistant.
+Add it to the Home Assistant Marketplace as a custom repository: **Settings**
+→ **Marketplace** → **Add from link**, enter
+`Videobarista/blackmagic-videohub-ha` and select **Add**. Install it from
+there and restart Home Assistant. On Home Assistant versions before 2026.11,
+HACS does the same under **Custom repositories**, category **Integration**.
 <!-- ha-marketplace:exclude-end -->
 
 On the same network, a Videohub announces itself and Home Assistant offers it
@@ -225,8 +229,8 @@ That comes from the device, not from a guess about the label.
 ## Removal
 
 Delete the integration from **Settings** → **Devices & services**. The cached
-chassis layout and any repair notice are removed with it. Then uninstall it in
-HACS.
+chassis layout and any repair notice are removed with it. Then remove it in the
+Marketplace.
 
 ## Data updates
 

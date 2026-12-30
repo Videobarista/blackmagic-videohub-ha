@@ -3,6 +3,16 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [0.4.1] - 2026-12-30
+
+### Changed
+- The status badges show in the Home Assistant Marketplace again; only the
+  GitHub installation steps are hidden there.
+- The README asks for a star on GitHub.
+- Installation and removal refer to the Home Assistant Marketplace instead of
+  HACS.
+- The security policy states response times and the disclosure policy.
+
 ## [0.4.0] - 2026-12-30
 
 Aligned with the Home Assistant quality scale, Gold tier.

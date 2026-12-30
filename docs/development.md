@@ -16,8 +16,9 @@ The tests use Home Assistant's own test package, `pytest-homeassistant`, on
 the same version as `homeassistant` itself; that version needs Python 3.14.2
 or newer. Coverage below 95 % fails the Tests workflow.
 
-hassfest and the HACS validation run in their own workflows, straight from
-their images, and fail on warnings as well as errors, the way the HACS store
+hassfest and the Marketplace validation (the HACS action, which the
+Marketplace catalog still uses) run in their own workflows, straight from
+their images, and fail on warnings as well as errors, the way the catalog
 check does.
 
 ## The Videohub simulator
