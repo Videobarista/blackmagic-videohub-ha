@@ -1,4 +1,4 @@
-name: HACS
+name: Marketplace validation
 
 on:
   push:
@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   hacs:
-    name: HACS validation
+    name: Marketplace validation
     runs-on: ubuntu-24.04
     steps:
       # Runs the image behind hacs/action directly, so a warning fails the job
@@ -22,8 +22,8 @@ jobs:
       # warnings (such as a missing manifest category), the store check does not.
       #
       # The image is deliberately not pinned: the validation must follow the
-      # current HACS rules, and the token only has read access.
-      - name: Run HACS validation
+      # current Marketplace catalog rules, and the token only has read access.
+      - name: Run the HACS action (Marketplace catalog checks)
         env:
           INPUT_GITHUB_TOKEN: ${{ github.token }}
         run: |
@@ -37,6 +37,6 @@ jobs:
             -v "$GITHUB_EVENT_PATH:/github/workflow/event.json:ro" \
             ghcr.io/hacs/action:main 2>&1 | tee "$RUNNER_TEMP/hacs.log"
           if grep -E "^::(WARNING|ERROR)::" "$RUNNER_TEMP/hacs.log"; then
-            echo "::error::HACS validation reported a warning or an error; the store check fails on both."
+            echo "::error::The Marketplace validation reported a warning or an error; the catalog check fails on both."
             exit 1
           fi

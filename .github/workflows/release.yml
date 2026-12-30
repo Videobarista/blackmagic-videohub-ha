@@ -3,7 +3,7 @@ name: Release assets
 # When a release is published (from the GitHub website), attach a zip of the
 # integration and a signed SLSA provenance file to it, so anyone can check
 # that the zip was built from this repository by this workflow.
-# HACS keeps installing from the repository itself; the zip is extra.
+# The Marketplace keeps installing from the repository itself; the zip is extra.
 
 on:
   release:

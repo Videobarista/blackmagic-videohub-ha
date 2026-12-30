@@ -20,7 +20,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # Runs hassfest the way the HACS store does for a new repository, and
+      # Runs hassfest the way the Marketplace catalog does for a new repository, and
       # fails on any warning as well as on errors. For a custom integration
       # hassfest only warns (for example about a file in brand/ that Home
       # Assistant does not use), which keeps a plain run green; the store
@@ -35,6 +35,6 @@ jobs:
             -v "$GITHUB_WORKSPACE/custom_components/blackmagic_videohub:/github/workspace/custom_components/blackmagic_videohub:ro" \
             ghcr.io/home-assistant/hassfest:latest 2>&1 | tee "$RUNNER_TEMP/hassfest.log"
           if grep -F "[WARNING]" "$RUNNER_TEMP/hassfest.log"; then
-            echo "::error::hassfest reported a warning; the HACS store check fails on it."
+            echo "::error::hassfest reported a warning; the Marketplace catalog check fails on it."
             exit 1
           fi
