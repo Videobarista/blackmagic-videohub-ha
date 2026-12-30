@@ -49,6 +49,27 @@ STRINGS = json.loads((INTEGRATION / "strings.json").read_text(encoding="utf-8"))
 ICONS = json.loads((INTEGRATION / "icons.json").read_text(encoding="utf-8"))
 MANIFEST = json.loads((INTEGRATION / "manifest.json").read_text(encoding="utf-8"))
 _PLACEHOLDER = re.compile(r"\{(\w+)\}")
+_REFERENCE = re.compile(rf"^\[%key:component::{DOMAIN}::([a-z0-9_:]+)%\]$")
+
+
+def _lookup(path: str) -> Any:
+    """Return the strings.json value a reference points to."""
+    node: Any = STRINGS
+    for part in path.split("::"):
+        node = node[part]
+    return node
+
+
+def _resolve(node: Any) -> Any:
+    """Return strings.json with every reference replaced by its text."""
+    if isinstance(node, dict):
+        return {key: _resolve(value) for key, value in node.items()}
+    if match := _REFERENCE.match(node):
+        return _lookup(match.group(1))
+    return node
+
+
+RESOLVED = _resolve(STRINGS)
 
 OUT1 = "select.blackmagic_smart_videohub_01_out_1"
 LOCK1 = "switch.blackmagic_smart_videohub_01_out_1_lock"
@@ -69,15 +90,66 @@ def _shape(node: Any) -> Any:
 
 
 def test_english_translation_matches_strings() -> None:
-    """translations/en.json is the same as strings.json."""
-    english = json.loads((INTEGRATION / "translations" / "en.json").read_text(encoding="utf-8"))
-    assert english == STRINGS
+    """translations/en.json is strings.json with its references written out.
+
+    Home Assistant reads only translations/ for a custom integration and does
+    not resolve references there, so en.json must hold the full text.
+    """
+    text = (INTEGRATION / "translations" / "en.json").read_text(encoding="utf-8")
+    assert "[%key:" not in text
+    assert json.loads(text) == RESOLVED
+
+
+def test_references_point_to_text() -> None:
+    """Every reference in strings.json points to a text, not to another reference."""
+    found: list[str] = []
+
+    def walk(node: Any) -> None:
+        if isinstance(node, dict):
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, str) and node.startswith("[%key:"):
+            match = _REFERENCE.match(node)
+            assert match, node
+            found.append(match.group(1))
+
+    walk(STRINGS)
+    assert found
+    for path in found:
+        target = _lookup(path)
+        assert isinstance(target, str)
+        assert not target.startswith("[%key:"), path
+
+
+def test_flow_strings_are_not_duplicated() -> None:
+    """Config and options flow texts appear once; repeats are references.
+
+    Mirrors the duplicate check hassfest runs on strings.json.
+    """
+    seen: dict[tuple[str, str], str] = {}
+    for flow in ("config", "options"):
+        flow_strings = STRINGS.get(flow, {})
+        texts: list[tuple[str, str, str]] = []
+        for step_id, step in flow_strings.get("step", {}).items():
+            if "description" in step:
+                texts.append(("description", step["description"], f"{flow}.step.{step_id}"))
+            for kind in ("data", "data_description"):
+                for field, value in step.get(kind, {}).items():
+                    texts.append((kind, value, f"{flow}.step.{step_id}.{kind}.{field}"))
+        for kind in ("abort", "error"):
+            for key, value in flow_strings.get(kind, {}).items():
+                texts.append(("message", value, f"{flow}.{kind}.{key}"))
+        for kind, value, where in texts:
+            if _REFERENCE.match(value):
+                continue
+            assert (kind, value) not in seen, f"{where} repeats {seen[(kind, value)]}"
+            seen[(kind, value)] = where
 
 
 def test_dutch_translation_is_complete() -> None:
     """Every English text has a Dutch one, with the same placeholders."""
     dutch = json.loads((INTEGRATION / "translations" / "nl.json").read_text(encoding="utf-8"))
-    assert _shape(dutch) == _shape(STRINGS)
+    assert _shape(dutch) == _shape(RESOLVED)
 
 
 def test_every_icon_belongs_to_a_translated_entity() -> None:

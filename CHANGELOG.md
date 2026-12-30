@@ -3,6 +3,13 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [0.4.2] - 2026-12-30
+
+### Fixed
+- Texts that the setup and reconfigure forms share are written once, as
+  references, so the latest hassfest passes without warnings. What you see in
+  Home Assistant is unchanged.
+
 ## [0.4.1] - 2026-12-30
 
 ### Changed
