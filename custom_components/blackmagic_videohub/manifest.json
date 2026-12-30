@@ -4,11 +4,18 @@
   "categories": ["media_entertainment"],
   "codeowners": ["@Videobarista"],
   "config_flow": true,
+  "connectivity": ["network"],
   "documentation": "https://github.com/Videobarista/blackmagic-videohub-ha",
   "integration_type": "device",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/Videobarista/blackmagic-videohub-ha/issues",
-  "quality_scale": "bronze",
   "requirements": [],
-  "version": "0.3.1"
+  "version": "0.4.0",
+  "zeroconf": [
+    {
+      "type": "_blackmagic._tcp.local.",
+      "properties": { "class": "videohub" }
+    },
+    "_videohub._tcp.local."
+  ]
 }

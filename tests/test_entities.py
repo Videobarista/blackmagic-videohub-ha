@@ -176,7 +176,8 @@ async def test_diagnostic_sensors(hass: HomeAssistant, setup_integration) -> Non
         hass.states.get("sensor.blackmagic_smart_videohub_ip_address").state
         == setup_integration.host
     )
-    assert hass.states.get("sensor.blackmagic_smart_videohub_video_outputs").state == "4"
+    # Port counts are disabled by default (they are on the device page too).
+    assert hass.states.get("sensor.blackmagic_smart_videohub_video_outputs") is None
     assert hass.states.get("sensor.blackmagic_smart_videohub_device_message").state == "none"
 
 
@@ -184,7 +185,7 @@ async def test_monitor_only_creates_no_locks(hass: HomeAssistant, fake_client) -
     """Monitor only means no lock switches and no control."""
     from unittest.mock import patch
 
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     from homeassistant.const import CONF_HOST, CONF_PORT
 

@@ -7,12 +7,18 @@ of this.
 
 ```bash
 pip install -r requirements_test.txt -r requirements_lint.txt
-pytest
+pytest --cov=custom_components.blackmagic_videohub --cov-fail-under=95
 ruff check . && ruff format --check .
 python3 scripts/check_local_only.py
 ```
 
-The test harness needs Python 3.14 (see `requirements_test.txt`).
+The tests use Home Assistant's own test package, `pytest-homeassistant`, on
+the same version as `homeassistant` itself; that version needs Python 3.14.2
+or newer. Coverage below 95 % fails the Tests workflow.
+
+hassfest and the HACS validation run in their own workflows, straight from
+their images, and fail on warnings as well as errors, the way the HACS store
+check does.
 
 ## The Videohub simulator
 

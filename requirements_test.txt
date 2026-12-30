@@ -1,4 +1,8 @@
-# Installs Home Assistant and the matching pytest plugins.
-# Pinned for reproducible runs; Dependabot keeps it up to date.
-# Releases from 0.13.317 on need Python 3.14, which tests.yml uses.
-pytest-homeassistant-custom-component==0.13.375
+# Home Assistant's own test package is released together with Home Assistant;
+# keep both on the same version. The bluetooth extra pins the Bluetooth
+# libraries to the versions that Home Assistant release uses: the package's
+# fixtures patch them for every test, also in integrations without Bluetooth.
+# Dependabot keeps these up to date, grouped in one pull request.
+homeassistant==2026.12.4
+pytest-homeassistant[bluetooth]==2026.12.4
+pytest-cov==7.1.0

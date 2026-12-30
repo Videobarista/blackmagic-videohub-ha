@@ -58,6 +58,13 @@ PRESENT_NEEDS_UPDATE = "needs_update"
 
 PORT_STATUS_NONE = "None"
 
+# What the device itself reported that a user may want to see. Fixed keys, so
+# Home Assistant can translate them; None means there is nothing to report.
+MESSAGE_FIRMWARE_UPDATE = "firmware_update_needed"
+MESSAGE_NO_CHASSIS = "no_chassis"
+MESSAGE_REQUEST_REJECTED = "request_rejected"
+DEVICE_MESSAGES = (MESSAGE_FIRMWARE_UPDATE, MESSAGE_NO_CHASSIS, MESSAGE_REQUEST_REJECTED)
+
 BLOCK_PREAMBLE = "PROTOCOL PREAMBLE"
 BLOCK_DEVICE = "VIDEOHUB DEVICE"
 BLOCK_INPUT_LABELS = "INPUT LABELS"
@@ -207,8 +214,10 @@ class VideohubClient:
         self.state = VideohubState()
         self.connected = False
         # Last thing the device itself told us that a user may want to see,
-        # rather than something for the Home Assistant log.
+        # rather than something for the Home Assistant log: one of
+        # DEVICE_MESSAGES, or None. For a rejected request, the block it was.
         self.device_message: str | None = None
+        self.rejected_block: str | None = None
 
         self._reader: asyncio.StreamReader | None = None
         self._writer: asyncio.StreamWriter | None = None
@@ -244,14 +253,23 @@ class VideohubClient:
         """Connect once, raising on failure, then keep the connection alive."""
         try:
             await self._async_connect()
+        except VideohubConnectionError:
+            # Even a failed first attempt gets a supervisor that keeps trying,
+            # so a hub that is switched on later is picked up without reloading
+            # the entry. A caller that gives up calls async_stop.
+            self._lost.set()
+            raise
         finally:
-            # Even a failed first attempt gets a supervisor, so a hub that is
-            # switched on later is picked up without reloading the entry.
             if not self._stopping and self._supervisor_task is None:
                 self._supervisor_task = asyncio.create_task(self._async_supervise())
 
     async def async_start_offline(self) -> None:
-        """Start the reconnect loop without requiring the hub to answer now."""
+        """Start the reconnect loop without requiring the hub to answer now.
+
+        The caller has already logged that the hub is unreachable, so the
+        reconnect loop stays quiet until the hub is back (one line each way).
+        """
+        self._offline_logged = True
         self._lost.set()
         if self._supervisor_task is None:
             self._supervisor_task = asyncio.create_task(self._async_supervise())
@@ -547,13 +565,13 @@ class VideohubClient:
         present = values.get("Device present", "").strip().replace(" ", "_").lower()
         self.state.present = present or None
         if present == PRESENT_NEEDS_UPDATE:
-            self.device_message = (
-                "The attached Videohub needs a firmware update before it can be "
-                "controlled over Ethernet"
-            )
+            self.device_message = MESSAGE_FIRMWARE_UPDATE
         elif present == PRESENT_FALSE:
-            self.device_message = "No Videohub chassis is attached to this server"
-        elif present == PRESENT_TRUE and self.device_message:
+            self.device_message = MESSAGE_NO_CHASSIS
+        elif present == PRESENT_TRUE and self.device_message in (
+            MESSAGE_FIRMWARE_UPDATE,
+            MESSAGE_NO_CHASSIS,
+        ):
             self.device_message = None
 
         if present != PRESENT_TRUE:
@@ -661,7 +679,8 @@ class VideohubClient:
                 self._pending = None
 
         if not acknowledged:
-            self.device_message = f"The Videohub rejected a {header.lower()} request"
+            self.device_message = MESSAGE_REQUEST_REJECTED
+            self.rejected_block = header
             self._notify()
             raise VideohubCommandError(f"The Videohub rejected: {header} {lines}")
 
@@ -684,14 +703,22 @@ def _text(value: str | None) -> str | None:
     return trimmed or None
 
 
-def _unique_id(value: object) -> str | None:
-    """Return a device's unique id in upper case, or None when it looks wrong."""
+def normalize_unique_id(value: object) -> str | None:
+    """Return a unique id in one canonical form, or None when it looks wrong.
+
+    The same id reaches us two ways: in the protocol dump (protocol 2.8) and in
+    the mDNS announcement, which some Blackmagic devices write with colons. Both
+    become upper case without separators, so they compare equal.
+    """
     if not isinstance(value, str):
         return None
-    cleaned = value.strip()
+    cleaned = value.strip().replace(":", "").replace("-", "")
     if not _UNIQUE_ID.match(cleaned):
         return None
     return cleaned.upper()
+
+
+_unique_id = normalize_unique_id
 
 
 def _clamp_ports(value: object) -> int:

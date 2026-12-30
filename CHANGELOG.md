@@ -3,6 +3,43 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-30
+
+Aligned with the Home Assistant quality scale, Gold tier.
+
+### Added
+- Discovery: Home Assistant finds Videohubs on the network (`_blackmagic._tcp`
+  with class Videohub, and `_videohub._tcp`) and follows a Videohub to a new
+  IP address by its unique id. Routers built into another product, such as an
+  ATEM Constellation, are offered with an explanation of what they are.
+- A repair notice while the Videohub needs a firmware update before it
+  accepts Ethernet control.
+- Device status and device message are translated states.
+- Entity, error and notification texts are translated (English and Dutch);
+  icons come from `icons.json`.
+- Model, protocol version and port count sensors are disabled by default.
+- README sections for use cases, examples, configuration and discovery.
+
+### Changed
+- Entities are renamed when an output label changes on the Videohub, ten
+  seconds after the last change.
+- A lock the Videohub has not reported is shown as unknown, never as unlocked.
+- The actions are registered when the integration loads, so they exist even
+  while no Videohub is set up.
+- Tests run against Home Assistant 2026.12 with its own test package, and
+  fail below 95 % coverage.
+- The hassfest and HACS workflows fail on warnings as well as errors.
+- The manifest declares how the integration connects (local network).
+- Parts of the README meant only for GitHub are left out of the Marketplace.
+- Dependabot groups its updates into one pull request a month per ecosystem.
+- Requires Home Assistant 2025.11 or newer.
+
+### Fixed
+- Starting while the Videohub was unreachable logged that twice.
+- After a failed first connection the reconnect loop never retried on its own.
+- `quality_scale.yaml` claimed the actions were registered in `async_setup`
+  when they were not.
+
 ## [0.3.1] - 2026-12-19
 
 ### Changed

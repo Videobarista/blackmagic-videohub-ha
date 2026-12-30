@@ -1,5 +1,6 @@
 {
   "config": {
+    "flow_title": "{name}",
     "step": {
       "user": {
         "description": "Enter the address of the Videohub, or of the computer running Videohub Server.",
@@ -8,7 +9,7 @@
           "port": "Port"
         },
         "data_description": {
-          "host": "IP address or hostname. Give the Videohub a fixed address, because the protocol reports no serial number.",
+          "host": "IP address or hostname of the Videohub.",
           "port": "The Videohub Ethernet Protocol port. Leave this at 9990 unless you forward it."
         }
       },
@@ -17,7 +18,17 @@
         "data": {
           "host": "Host",
           "port": "Port"
+        },
+        "data_description": {
+          "host": "IP address or hostname of the Videohub.",
+          "port": "The Videohub Ethernet Protocol port. Leave this at 9990 unless you forward it."
         }
+      },
+      "zeroconf_confirm": {
+        "description": "Do you want to add {name} at {host}?"
+      },
+      "zeroconf_confirm_built_in": {
+        "description": "{name} at {host} has a video router built in. Do you want to add that router as a Videohub? Its switcher itself needs its own integration."
       }
     },
     "error": {
@@ -28,6 +39,11 @@
     },
     "abort": {
       "already_configured": "This Videohub is already configured",
+      "already_in_progress": "This Videohub is already being set up",
+      "cannot_connect": "Failed to connect",
+      "invalid_discovery_info": "The Videohub announced itself without the details needed to add it",
+      "no_device": "The Videohub Server has no chassis attached",
+      "not_ipv4_address": "The Videohub announced an IPv6 address only; add it by its IPv4 address instead",
       "reconfigure_successful": "The address was updated"
     }
   },
@@ -46,6 +62,106 @@
           "hide_default_inputs": "Keeps the dropdown short on a large router where only some inputs are patched. The input an output is currently watching is always listed."
         }
       }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "connection": {
+        "name": "Connection"
+      }
+    },
+    "select": {
+      "output": {
+        "name": "{number} {label}"
+      }
+    },
+    "sensor": {
+      "ip_address": {
+        "name": "IP address"
+      },
+      "device_status": {
+        "name": "Device status",
+        "state": {
+          "ready": "Ready",
+          "no_chassis": "No chassis attached",
+          "needs_update": "Firmware update needed"
+        }
+      },
+      "device_message": {
+        "name": "Device message",
+        "state": {
+          "none": "None",
+          "firmware_update_needed": "The Videohub needs a firmware update before it can be controlled over Ethernet",
+          "no_chassis": "No Videohub chassis is attached to this server",
+          "request_rejected": "The Videohub rejected a request"
+        },
+        "state_attributes": {
+          "rejected_block": {
+            "name": "Rejected request"
+          }
+        }
+      },
+      "model_name": {
+        "name": "Model"
+      },
+      "protocol_version": {
+        "name": "Protocol version"
+      },
+      "video_inputs": {
+        "name": "Video inputs"
+      },
+      "video_outputs": {
+        "name": "Video outputs"
+      },
+      "routing": {
+        "name": "Routing"
+      }
+    },
+    "switch": {
+      "output_lock": {
+        "name": "{number} {label} lock"
+      }
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "Cannot connect to the Videohub at {host}: {error}"
+    },
+    "not_connected": {
+      "message": "The Videohub is not connected"
+    },
+    "command_rejected": {
+      "message": "The Videohub did not accept the command: {error}"
+    },
+    "monitor_only": {
+      "message": "{name} is set to monitor only; turn that option off to control it"
+    },
+    "invalid_option": {
+      "message": "Cannot read an input number from \"{option}\""
+    },
+    "unknown_input_label": {
+      "message": "No input is labelled \"{label}\""
+    },
+    "ambiguous_input_label": {
+      "message": "Input label \"{label}\" is not unique (ports {ports}); use the port number instead"
+    },
+    "input_out_of_range": {
+      "message": "Input {input} is out of range (1-{count})"
+    },
+    "input_not_fitted": {
+      "message": "Input {input} has no card fitted on this Videohub"
+    },
+    "output_locked": {
+      "message": "Output {output} is locked; release the lock before routing"
+    },
+    "locked_by_other": {
+      "message": "Output {output} is locked by another client; use the Force unlock action to override it"
+    }
+  },
+  "issues": {
+    "firmware_update_needed": {
+      "title": "{name} needs a firmware update",
+      "description": "The Videohub Server answers, but the attached Videohub refuses Ethernet control until its firmware is updated. Update it with Blackmagic Videohub Setup. This message disappears by itself once the Videohub is ready."
     }
   },
   "services": {

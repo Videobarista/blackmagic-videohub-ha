@@ -5,17 +5,45 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from homeassistant.components.sensor import SensorEntity, SensorEntityDescription
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorEntity,
+    SensorEntityDescription,
+)
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import VideohubConfigEntry
 from .entity import VideohubEntity
-from .videohub import VideohubClient
+from .videohub import (
+    DEVICE_MESSAGES,
+    LOCK_LOCKED,
+    LOCK_OWNED,
+    PRESENT_FALSE,
+    PRESENT_NEEDS_UPDATE,
+    PRESENT_TRUE,
+    VideohubClient,
+)
 
-# Home Assistant refuses a state longer than this.
-MAX_STATE_LENGTH = 255
+# Nothing is polled; every value is pushed by the client.
+PARALLEL_UPDATES = 0
+
+# What "Device present" means, as translatable states.
+DEVICE_STATUS = {
+    PRESENT_TRUE: "ready",
+    PRESENT_FALSE: "no_chassis",
+    PRESENT_NEEDS_UPDATE: "needs_update",
+}
+
+NO_MESSAGE = "none"
+
+
+def _device_status(client: VideohubClient) -> str | None:
+    """Return the chassis status, or None while it is not known."""
+    if not client.connected:
+        return None
+    return DEVICE_STATUS.get(client.state.present or "")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -29,48 +57,51 @@ class VideohubSensorDescription(SensorEntityDescription):
 DIAGNOSTIC_SENSORS: tuple[VideohubSensorDescription, ...] = (
     VideohubSensorDescription(
         key="ip_address",
-        name="IP address",
-        icon="mdi:ip-network",
+        translation_key="ip_address",
         value_fn=lambda client: client.host,
         needs_device=False,
     ),
     VideohubSensorDescription(
         key="device_status",
-        name="Device status",
-        icon="mdi:information-outline",
-        value_fn=lambda client: client.state.present if client.connected else None,
+        translation_key="device_status",
+        device_class=SensorDeviceClass.ENUM,
+        options=list(DEVICE_STATUS.values()),
+        value_fn=_device_status,
         needs_device=False,
     ),
     VideohubSensorDescription(
         key="device_message",
-        name="Device message",
-        icon="mdi:message-alert-outline",
-        value_fn=lambda client: (client.device_message or "none")[:MAX_STATE_LENGTH],
+        translation_key="device_message",
+        device_class=SensorDeviceClass.ENUM,
+        options=[NO_MESSAGE, *DEVICE_MESSAGES],
+        value_fn=lambda client: client.device_message or NO_MESSAGE,
         needs_device=False,
     ),
+    # Fixed facts about the chassis, also shown on the device page: off by
+    # default so they do not crowd a large router's entity list.
     VideohubSensorDescription(
         key="model_name",
-        name="Model",
-        icon="mdi:router-network",
+        translation_key="model_name",
         value_fn=lambda client: client.state.model_name,
+        entity_registry_enabled_default=False,
     ),
     VideohubSensorDescription(
         key="protocol_version",
-        name="Protocol version",
-        icon="mdi:protocol",
+        translation_key="protocol_version",
         value_fn=lambda client: client.state.protocol_version,
+        entity_registry_enabled_default=False,
     ),
     VideohubSensorDescription(
         key="video_inputs",
-        name="Video inputs",
-        icon="mdi:import",
+        translation_key="video_inputs",
         value_fn=lambda client: client.state.video_inputs,
+        entity_registry_enabled_default=False,
     ),
     VideohubSensorDescription(
         key="video_outputs",
-        name="Video outputs",
-        icon="mdi:export",
+        translation_key="video_outputs",
         value_fn=lambda client: client.state.video_outputs,
+        entity_registry_enabled_default=False,
     ),
 )
 
@@ -78,7 +109,7 @@ DIAGNOSTIC_SENSORS: tuple[VideohubSensorDescription, ...] = (
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: VideohubConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up the sensors."""
     entities: list[VideohubEntity] = [
@@ -112,6 +143,13 @@ class VideohubSensor(VideohubEntity, SensorEntity):
         """Return the current value."""
         return self.entity_description.value_fn(self.client)
 
+    @property
+    def extra_state_attributes(self) -> dict[str, object] | None:
+        """Say which request the hub rejected, for the device message."""
+        if self.entity_description.key != "device_message":
+            return None
+        return {"rejected_block": self.client.rejected_block}
+
 
 class VideohubRoutingSensor(VideohubEntity, SensorEntity):
     """The whole crosspoint map in one entity.
@@ -121,8 +159,7 @@ class VideohubRoutingSensor(VideohubEntity, SensorEntity):
     wants rather than reading dozens of select entities.
     """
 
-    _attr_icon = "mdi:matrix"
-    _attr_name = "Routing"
+    _attr_translation_key = "routing"
 
     def __init__(self, entry: VideohubConfigEntry) -> None:
         """Initialise the sensor."""
@@ -132,15 +169,10 @@ class VideohubRoutingSensor(VideohubEntity, SensorEntity):
     @property
     def native_value(self) -> int | None:
         """Return how many distinct inputs are routed somewhere."""
-        if not self.available:
-            return None
-        outputs = self.client.state.usable_outputs()
-        sources = {
-            self.client.state.routing[index]
-            for index in outputs
-            if index in self.client.state.routing
-        }
-        return len(sources)
+        state = self.client.state
+        return len(
+            {state.routing[index] for index in state.usable_outputs() if index in state.routing}
+        )
 
     @property
     def extra_state_attributes(self) -> dict[str, object]:
@@ -163,6 +195,8 @@ class VideohubRoutingSensor(VideohubEntity, SensorEntity):
             },
             "take_mode": state.take_mode,
             "locked_outputs": [
-                index + 1 for index in state.usable_outputs() if state.locks.get(index, "U") != "U"
+                index + 1
+                for index in state.usable_outputs()
+                if state.locks.get(index) in (LOCK_OWNED, LOCK_LOCKED)
             ],
         }

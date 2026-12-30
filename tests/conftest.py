@@ -6,14 +6,12 @@ from collections.abc import AsyncIterator, Callable
 from unittest.mock import patch
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.blackmagic_videohub.const import DOMAIN
 from custom_components.blackmagic_videohub.videohub import VideohubState
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant
-
-pytest_plugins = "pytest_homeassistant_custom_component"
 
 HOST = "192.0.2.10"
 PORT = 9990
@@ -53,7 +51,10 @@ class FakeClient:
         self.state = build_state()
         self.connected = False
         self.device_message: str | None = None
+        self.rejected_block: str | None = None
         self.fail = False
+        # Raised by the next command, to test how errors reach the user.
+        self.command_error: Exception | None = None
         self.routes: list[tuple[int, int]] = []
         self.set_locks: list[tuple[int, str]] = []
         self.requested: list[str] = []
@@ -85,20 +86,29 @@ class FakeClient:
         """Pretend to disconnect."""
         self.connected = False
 
+    def _raise_command_error(self) -> None:
+        """Raise the error a test asked for, once."""
+        if self.command_error is not None:
+            error, self.command_error = self.command_error, None
+            raise error
+
     async def async_set_route(self, output: int, source: int) -> None:
         """Record a route and apply it, as the device echo would."""
+        self._raise_command_error()
         self.routes.append((output, source))
         self.state.routing[output] = source
         self.notify()
 
     async def async_set_lock(self, output: int, lock: str) -> None:
         """Record a lock change and apply it."""
+        self._raise_command_error()
         self.set_locks.append((output, lock))
         self.state.locks[output] = "U" if lock in ("U", "F") else lock
         self.notify()
 
     async def async_request_block(self, block: str) -> None:
         """Record a refresh request."""
+        self._raise_command_error()
         self.requested.append(block)
 
     async def async_ping(self) -> None:

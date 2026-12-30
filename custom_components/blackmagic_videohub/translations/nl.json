@@ -1,5 +1,6 @@
 {
   "config": {
+    "flow_title": "{name}",
     "step": {
       "user": {
         "description": "Vul het adres in van de Videohub, of van de computer waarop Videohub Server draait.",
@@ -8,7 +9,7 @@
           "port": "Poort"
         },
         "data_description": {
-          "host": "IP-adres of hostnaam. Geef de Videohub een vast adres, want het protocol meldt geen serienummer.",
+          "host": "IP-adres of hostnaam van de Videohub.",
           "port": "De poort van het Videohub Ethernet Protocol. Laat dit op 9990 staan, tenzij je hem doorstuurt."
         }
       },
@@ -17,7 +18,17 @@
         "data": {
           "host": "Host",
           "port": "Poort"
+        },
+        "data_description": {
+          "host": "IP-adres of hostnaam van de Videohub.",
+          "port": "De poort van het Videohub Ethernet Protocol. Laat dit op 9990 staan, tenzij je hem doorstuurt."
         }
+      },
+      "zeroconf_confirm": {
+        "description": "Wil je {name} op {host} toevoegen?"
+      },
+      "zeroconf_confirm_built_in": {
+        "description": "In {name} op {host} zit een videorouter ingebouwd. Wil je die router als Videohub toevoegen? De mixer zelf heeft een eigen integratie nodig."
       }
     },
     "error": {
@@ -28,6 +39,11 @@
     },
     "abort": {
       "already_configured": "Deze Videohub is al geconfigureerd",
+      "already_in_progress": "Deze Videohub wordt al ingesteld",
+      "cannot_connect": "Verbinden mislukt",
+      "invalid_discovery_info": "De Videohub kondigde zich aan zonder de gegevens die nodig zijn om hem toe te voegen",
+      "no_device": "Op de Videohub Server is geen chassis aangesloten",
+      "not_ipv4_address": "De Videohub kondigde alleen een IPv6-adres aan; voeg hem toe via zijn IPv4-adres",
       "reconfigure_successful": "Het adres is bijgewerkt"
     }
   },
@@ -46,6 +62,106 @@
           "hide_default_inputs": "Houdt de dropdown kort op een grote router waar maar een deel van de ingangen gepatcht is. De ingang die een uitgang nu kijkt, staat er altijd in."
         }
       }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "connection": {
+        "name": "Verbinding"
+      }
+    },
+    "select": {
+      "output": {
+        "name": "{number} {label}"
+      }
+    },
+    "sensor": {
+      "ip_address": {
+        "name": "IP-adres"
+      },
+      "device_status": {
+        "name": "Apparaatstatus",
+        "state": {
+          "ready": "Gereed",
+          "no_chassis": "Geen chassis aangesloten",
+          "needs_update": "Firmware-update nodig"
+        }
+      },
+      "device_message": {
+        "name": "Apparaatmelding",
+        "state": {
+          "none": "Geen",
+          "firmware_update_needed": "De Videohub heeft een firmware-update nodig voordat hij via Ethernet te bedienen is",
+          "no_chassis": "Er is geen Videohub-chassis aangesloten op deze server",
+          "request_rejected": "De Videohub heeft een verzoek geweigerd"
+        },
+        "state_attributes": {
+          "rejected_block": {
+            "name": "Geweigerd verzoek"
+          }
+        }
+      },
+      "model_name": {
+        "name": "Model"
+      },
+      "protocol_version": {
+        "name": "Protocolversie"
+      },
+      "video_inputs": {
+        "name": "Video-ingangen"
+      },
+      "video_outputs": {
+        "name": "Video-uitgangen"
+      },
+      "routing": {
+        "name": "Routering"
+      }
+    },
+    "switch": {
+      "output_lock": {
+        "name": "{number} {label} lock"
+      }
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "Kan niet verbinden met de Videohub op {host}: {error}"
+    },
+    "not_connected": {
+      "message": "De Videohub is niet verbonden"
+    },
+    "command_rejected": {
+      "message": "De Videohub heeft het commando niet geaccepteerd: {error}"
+    },
+    "monitor_only": {
+      "message": "{name} staat op alleen meekijken; zet die optie uit om hem te bedienen"
+    },
+    "invalid_option": {
+      "message": "Kan geen ingangsnummer lezen uit \"{option}\""
+    },
+    "unknown_input_label": {
+      "message": "Geen ingang heeft het label \"{label}\""
+    },
+    "ambiguous_input_label": {
+      "message": "Het ingangslabel \"{label}\" is niet uniek (poorten {ports}); gebruik het poortnummer"
+    },
+    "input_out_of_range": {
+      "message": "Ingang {input} valt buiten het bereik (1-{count})"
+    },
+    "input_not_fitted": {
+      "message": "Ingang {input} heeft geen kaart in deze Videohub"
+    },
+    "output_locked": {
+      "message": "Uitgang {output} is gelockt; haal de lock eraf voordat je routeert"
+    },
+    "locked_by_other": {
+      "message": "Uitgang {output} is gelockt door een andere client; gebruik de actie Lock forceren opheffen"
+    }
+  },
+  "issues": {
+    "firmware_update_needed": {
+      "title": "{name} heeft een firmware-update nodig",
+      "description": "De Videohub Server antwoordt, maar de aangesloten Videohub weigert bediening via Ethernet tot de firmware is bijgewerkt. Werk hem bij met Blackmagic Videohub Setup. Deze melding verdwijnt vanzelf zodra de Videohub gereed is."
     }
   },
   "services": {

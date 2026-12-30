@@ -1,54 +1,108 @@
+# Status against the Home Assistant integration quality scale.
+# https://developers.home-assistant.io/docs/core/integration-quality-scale/
+#
+# Home Assistant only grades core integrations. This file records how this
+# custom integration aligns with the Bronze, Silver and Gold tiers; no
+# official tier is claimed. Platinum is not a goal.
 rules:
   # Bronze
-  action-setup: done
+  action-setup:
+    status: done
+    comment: >-
+      route, refresh and force_unlock are registered in async_setup as platform
+      entity services, so they exist even while no Videohub is loaded.
   appropriate-polling:
     status: exempt
-    comment: |
-      The Videohub Ethernet Protocol pushes a status update to every connected
-      client, so the integration never polls.
+    comment: >-
+      Local push. The Videohub Server sends every change to every connected
+      client itself; nothing is polled.
   brands: done
   common-modules: done
   config-flow-test-coverage: done
   config-flow: done
   dependency-transparency:
     status: done
-    comment: No external requirements; the protocol client ships with the integration.
+    comment: No requirements; the protocol client is part of the integration.
   docs-actions: done
   docs-high-level-description: done
   docs-installation-instructions: done
   docs-removal-instructions: done
-  entity-event-setup: done
+  entity-event-setup:
+    status: done
+    comment: Entities subscribe to the client's push updates in async_added_to_hass.
   entity-unique-id: done
   has-entity-name: done
   runtime-data: done
   test-before-configure: done
-  test-before-setup: done
+  test-before-setup:
+    status: done
+    comment: >-
+      A Videohub that has never been reached raises ConfigEntryNotReady. Once its
+      layout is known it is cached, so a hub that is switched off sets up with
+      unavailable entities and reconnects on its own.
   unique-config-entry: done
 
-  # Silver and above are not a goal for this integration yet.
-  action-exceptions: done
+  # Silver
+  action-exceptions:
+    status: done
+    comment: >-
+      ServiceValidationError for input that cannot be routed (unknown or
+      ambiguous label, port out of range, no card fitted, monitor only);
+      HomeAssistantError when the output is locked, the hub rejects the request
+      or the connection is down.
   config-entry-unloading: done
-  docs-configuration-parameters: done
-  docs-installation-parameters: done
-  entity-unavailable: done
+  docs-configuration-parameters:
+    status: done
+    comment: The three options are described in the README (Options).
+  docs-installation-parameters:
+    status: done
+    comment: Host and port of the setup form are described in the README (Configuration).
+  entity-unavailable:
+    status: done
+    comment: >-
+      Every entity is unavailable while the connection is down or no chassis is
+      attached, except the Connection, IP address, Device status and Device
+      message sensors, which stay available to report exactly that. A lock
+      switch is also unavailable while the hub has not reported its lock.
   integration-owner: done
-  log-when-unavailable: done
-  parallel-updates: todo
+  log-when-unavailable:
+    status: done
+    comment: >-
+      Going offline and coming back are each logged once at info level; the
+      retries in between only at debug level.
+  parallel-updates:
+    status: done
+    comment: >-
+      PARALLEL_UPDATES = 0 on every platform: nothing is polled, and the client
+      sends one command at a time itself.
   reauthentication-flow:
     status: exempt
-    comment: The protocol has no authentication.
-  test-coverage: todo
+    comment: The Videohub Ethernet Protocol has no authentication.
+  test-coverage:
+    status: done
+    comment: Above 95 %; the Tests workflow fails below that.
+
+  # Gold
   devices: done
-  diagnostics: done
+  diagnostics:
+    status: done
+    comment: >-
+      Entry, options and everything the hub reported, with the address and the
+      unique id (the chassis' MAC address) redacted.
   discovery:
-    status: todo
-    comment: |
-      Blackmagic devices announce _blackmagic._tcp with a class property. The
-      value a Videohub uses has to be confirmed on hardware before filtering
-      on it; see docs/hardware-test.md.
+    status: done
+    comment: >-
+      Zeroconf through Home Assistant's own discovery: _blackmagic._tcp with
+      class Videohub, and _videohub._tcp for routers built into other products
+      such as an ATEM Constellation. A discovered router is connected to once
+      before it is added, to confirm it speaks the protocol.
   discovery-update-info:
-    status: todo
-    comment: Follows discovery. The unique id already handles a changed address.
+    status: done
+    comment: >-
+      A discovered hub is identified by its unique id (announced, or read from
+      the router itself), so a new IP address updates the existing entry.
+      Entries added by hand are moved to that id the first time the hub is
+      discovered at their address.
   docs-data-update: done
   docs-examples: done
   docs-known-limitations: done
@@ -57,22 +111,40 @@ rules:
   docs-troubleshooting: done
   docs-use-cases: done
   dynamic-devices:
-    status: done
-    comment: |
-      The server resends every block when a different chassis is attached; the
-      integration reloads its entities when the port layout changes.
+    status: exempt
+    comment: >-
+      One entry is one Videohub. A different chassis on the same server reloads
+      the entry with the new set of outputs; there are no sub-devices.
   entity-category: done
-  entity-device-class: done
-  entity-disabled-by-default: todo
-  entity-translations: todo
-  exception-translations: todo
-  icon-translations: todo
+  entity-device-class:
+    status: done
+    comment: >-
+      Connectivity for the connection, enum for device status and device
+      message. Routes, locks, labels and port counts have no matching device
+      class.
+  entity-disabled-by-default:
+    status: done
+    comment: >-
+      Model, protocol version and the input and output counts are disabled by
+      default; they are also shown on the device page.
+  entity-translations:
+    status: done
+    comment: >-
+      Every entity is named through a translation key (English and Dutch).
+      Output names are the translated pattern "{number} {label}" with the label
+      set on the Videohub, which is the user's own text.
+  exception-translations:
+    status: done
+    comment: Every error raised to the user has a translation key.
+  icon-translations:
+    status: done
+    comment: Entity and action icons are set in icons.json; none are set in code.
   reconfiguration-flow: done
-  repair-issues: todo
+  repair-issues:
+    status: done
+    comment: >-
+      A repair issue appears while the hub reports that its firmware must be
+      updated before it can be controlled, and disappears once it is ready.
   stale-devices:
     status: exempt
-    comment: One config entry is one Videohub Server.
-  inject-websession:
-    status: exempt
-    comment: The integration uses a raw TCP connection, not HTTP.
-  strict-typing: todo
+    comment: One device per entry, removed together with the entry.

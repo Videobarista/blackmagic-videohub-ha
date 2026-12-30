@@ -6,8 +6,7 @@ from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import entity_platform
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import VideohubConfigEntry
 from .const import (
@@ -15,22 +14,19 @@ from .const import (
     CONF_MONITOR_ONLY,
     DEFAULT_LOCK_SWITCHES,
     DEFAULT_MONITOR_ONLY,
-    SERVICE_FORCE_UNLOCK,
+    DOMAIN,
 )
-from .entity import VideohubEntity, port_number
-from .videohub import (
-    LOCK_FORCE,
-    LOCK_LOCKED,
-    LOCK_OWNED,
-    LOCK_UNLOCKED,
-    VideohubError,
-)
+from .entity import VideohubEntity, port_number, raise_for_client_error
+from .videohub import LOCK_FORCE, LOCK_LOCKED, LOCK_OWNED, LOCK_UNLOCKED, VideohubError
+
+# Nothing is polled, and the client sends one command at a time itself.
+PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: VideohubConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up one lock switch per video output, unless they are turned off."""
     if entry.options.get(CONF_MONITOR_ONLY, DEFAULT_MONITOR_ONLY):
@@ -40,9 +36,6 @@ async def async_setup_entry(
 
     client = entry.runtime_data
     async_add_entities(VideohubOutputLock(entry, index) for index in client.state.usable_outputs())
-
-    platform = entity_platform.async_get_current_platform()
-    platform.async_register_entity_service(SERVICE_FORCE_UNLOCK, {}, "async_force_unlock")
 
 
 class VideohubOutputLock(VideohubEntity, SwitchEntity):
@@ -54,35 +47,33 @@ class VideohubOutputLock(VideohubEntity, SwitchEntity):
     """
 
     _attr_entity_category = EntityCategory.CONFIG
+    _attr_translation_key = "output_lock"
 
     def __init__(self, entry: VideohubConfigEntry, index: int) -> None:
         """Initialise the lock."""
         super().__init__(entry)
         self._index = index
         self._attr_unique_id = f"{entry.entry_id}_output_{index}_lock"
+        self._attr_translation_placeholders = {
+            "number": port_number(index, self.client.state.video_outputs),
+            "label": self.client.state.output_label(index),
+        }
 
     @property
-    def name(self) -> str:
-        """Follow the output label, prefixed to sort correctly."""
-        number = port_number(self._index, self.client.state.video_outputs)
-        return f"{number} {self.client.state.output_label(self._index)} lock"
+    def _lock(self) -> str | None:
+        """Return the raw lock character, or None while the hub has not said."""
+        return self.client.state.locks.get(self._index)
 
     @property
-    def _lock(self) -> str:
-        """Return the raw lock character."""
-        return self.client.state.locks.get(self._index, LOCK_UNLOCKED)
+    def available(self) -> bool:
+        """Unavailable while the lock state is unknown, so it cannot be toggled blind."""
+        return super().available and self._lock is not None
 
     @property
-    def is_on(self) -> bool:
+    def is_on(self) -> bool | None:
         """Return True when the output is locked, by anyone."""
-        return self._lock != LOCK_UNLOCKED
-
-    @property
-    def icon(self) -> str:
-        """Show at a glance who holds the lock."""
-        if self._lock == LOCK_LOCKED:
-            return "mdi:lock-alert"
-        return "mdi:lock" if self.is_on else "mdi:lock-open-variant"
+        lock = self._lock
+        return None if lock is None else lock != LOCK_UNLOCKED
 
     @property
     def extra_state_attributes(self) -> dict[str, object]:
@@ -91,7 +82,7 @@ class VideohubOutputLock(VideohubEntity, SwitchEntity):
         return {
             "output_number": self._index + 1,
             "output_label": self.client.state.output_label(self._index),
-            "locked_by": owner.get(self._lock),
+            "locked_by": owner.get(self._lock) if self._lock is not None else None,
         }
 
     async def async_turn_on(self, **kwargs: object) -> None:
@@ -102,8 +93,9 @@ class VideohubOutputLock(VideohubEntity, SwitchEntity):
         """Release a lock Home Assistant holds itself."""
         if self._lock == LOCK_LOCKED:
             raise HomeAssistantError(
-                f"Output {self._index + 1} is locked by another client; use the "
-                f"{SERVICE_FORCE_UNLOCK} action to override it"
+                translation_domain=DOMAIN,
+                translation_key="locked_by_other",
+                translation_placeholders={"output": str(self._index + 1)},
             )
         await self._async_set(LOCK_UNLOCKED)
 
@@ -113,7 +105,8 @@ class VideohubOutputLock(VideohubEntity, SwitchEntity):
 
     async def _async_set(self, lock: str) -> None:
         """Send the lock command."""
+        self._raise_if_monitor_only()
         try:
             await self.client.async_set_lock(self._index, lock)
         except VideohubError as err:
-            raise HomeAssistantError(f"Changing the lock failed: {err}") from err
+            raise_for_client_error(err)

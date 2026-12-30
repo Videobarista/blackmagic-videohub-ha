@@ -26,7 +26,10 @@ Look for: the `Version:` line, a `Unique ID:` and `Friendly name:` in the
 `VIDEOHUB DEVICE` block, the order of the blocks, and whether the dump ends
 with `END PRELUDE:`.
 
-**The network announcement** (needed for automatic discovery). On a Mac:
+**The network announcement.** The integration already listens for
+`_blackmagic._tcp` with class `Videohub` (and for `_videohub._tcp`), based on
+what other Blackmagic devices announce. Confirm that on the real unit. On a
+Mac:
 
 ```bash
 dns-sd -B _blackmagic._tcp
@@ -38,8 +41,9 @@ Wait until the Videohub appears, note its instance name, press Ctrl-C, then:
 dns-sd -L "<instance name>" _blackmagic._tcp
 ```
 
-Look for the `class=` value and any id in the TXT record. On Linux,
-`avahi-browse -rt _blackmagic._tcp` shows the same.
+Look for `class=Videohub` and the `unique id` in the TXT record. Also run
+`dns-sd -B _videohub._tcp` to see whether it announces that service too. On
+Linux, `avahi-browse -rt _blackmagic._tcp` shows the same.
 
 ## 2. Add it to Home Assistant
 
@@ -52,8 +56,11 @@ logger:
     custom_components.blackmagic_videohub: debug
 ```
 
-- [ ] Adding by address works and the device is named after the Videohub's
-      friendly name (or model, on older firmware).
+- [ ] The Videohub appears under Settings → Devices & services as
+      discovered, once, named after its friendly name; confirming adds it.
+- [ ] Adding by address works too (on another Home Assistant, or after
+      deleting the discovered one), and the device is named after the
+      Videohub's friendly name (or model, on older firmware).
 - [ ] There is one output select per video output, numbered `01`, `02` …
 - [ ] Each dropdown lists the inputs as `01: label`, and shows the current
       route straight after setup, without waiting.
@@ -88,9 +95,11 @@ the same owner.
 - [ ] Restart Home Assistant with the Videohub switched off: the entities are
       there and unavailable, not "Failed to set up", and come back when the
       Videohub is switched on.
-- [ ] Change the Videohub's IP address: on firmware with a unique id, adding
-      it again (or Reconfigure) updates the existing device instead of making
-      a second one.
+- [ ] Change the Videohub's IP address: with discovery the existing device
+      follows it by itself; adding it again by hand or Reconfigure also
+      updates it instead of making a second one.
+- [ ] Change an output label in Videohub Setup: about ten seconds later the
+      entity in Home Assistant carries the new name.
 
 ## 6. Options
 

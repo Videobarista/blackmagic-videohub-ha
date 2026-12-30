@@ -8,23 +8,14 @@ outputs, but an output has exactly one source.
 
 from __future__ import annotations
 
-import voluptuous as vol
-
 from homeassistant.components.select import SelectEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
-from homeassistant.helpers import config_validation as cv, entity_platform
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import VideohubConfigEntry
-from .const import (
-    ATTR_INPUT,
-    CONF_HIDE_DEFAULT_INPUTS,
-    DEFAULT_HIDE_DEFAULT_INPUTS,
-    SERVICE_REFRESH,
-    SERVICE_ROUTE,
-)
-from .entity import VideohubEntity, port_number
+from .const import ATTR_INPUT, CONF_HIDE_DEFAULT_INPUTS, DEFAULT_HIDE_DEFAULT_INPUTS, DOMAIN
+from .entity import VideohubEntity, port_number, raise_for_client_error
 from .videohub import (
     BLOCK_INPUT_LABELS,
     BLOCK_LOCKS,
@@ -36,11 +27,14 @@ from .videohub import (
     VideohubError,
 )
 
+# Nothing is polled, and the client sends one command at a time itself.
+PARALLEL_UPDATES = 0
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: VideohubConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up one select per video output that physically exists."""
     client = entry.runtime_data
@@ -48,34 +42,26 @@ async def async_setup_entry(
         VideohubOutputSelect(entry, index) for index in client.state.usable_outputs()
     )
 
-    platform = entity_platform.async_get_current_platform()
-    platform.async_register_entity_service(
-        SERVICE_ROUTE,
-        {vol.Required(ATTR_INPUT): cv.string},
-        "async_route_source",
-    )
-    platform.async_register_entity_service(SERVICE_REFRESH, {}, "async_refresh_state")
-
 
 class VideohubOutputSelect(VideohubEntity, SelectEntity):
     """A video output, with every usable video input as an option."""
 
-    _attr_icon = "mdi:video-switch"
+    _attr_translation_key = "output"
 
     def __init__(self, entry: VideohubConfigEntry, index: int) -> None:
         """Initialise the output."""
         super().__init__(entry)
         self._index = index
         self._attr_unique_id = f"{entry.entry_id}_output_{index}"
+        # Named after the label set on the Videohub, prefixed with a padded
+        # number so a 64-output rack sorts correctly ("01 PGM").
+        self._attr_translation_placeholders = {
+            "number": port_number(index, self.client.state.video_outputs),
+            "label": self.client.state.output_label(index),
+        }
         self._hide_default_inputs = entry.options.get(
             CONF_HIDE_DEFAULT_INPUTS, DEFAULT_HIDE_DEFAULT_INPUTS
         )
-
-    @property
-    def name(self) -> str:
-        """Follow the label set on the Videohub, prefixed to sort correctly."""
-        number = port_number(self._index, self.client.state.video_outputs)
-        return f"{number} {self.client.state.output_label(self._index)}"
 
     def _option(self, source: int) -> str:
         """Format an input as a unique, readable option."""
@@ -96,29 +82,31 @@ class VideohubOutputSelect(VideohubEntity, SelectEntity):
 
     @property
     def current_option(self) -> str | None:
-        """Return the input currently routed to this output."""
+        """Return the input routed to this output, or None while unknown."""
         source = self.client.state.routing.get(self._index)
         if source is None or not 0 <= source < self.client.state.video_inputs:
             return None
         return self._option(source)
 
     @property
-    def _lock(self) -> str:
-        """Return the raw lock character for this output."""
-        return self.client.state.locks.get(self._index, LOCK_UNLOCKED)
+    def _lock(self) -> str | None:
+        """Return the raw lock character, or None while the hub has not said."""
+        return self.client.state.locks.get(self._index)
 
     @property
     def extra_state_attributes(self) -> dict[str, object]:
         """Expose the raw numbers, for templates and dashboard cards."""
         source = self.client.state.routing.get(self._index)
+        lock = self._lock
         owner = {LOCK_OWNED: "home_assistant", LOCK_LOCKED: "other_client"}
         return {
             "output_number": self._index + 1,
             "output_label": self.client.state.output_label(self._index),
             "input_number": None if source is None else source + 1,
             "input_label": None if source is None else self.client.state.input_label(source),
-            "locked": self._lock != LOCK_UNLOCKED,
-            "locked_by": owner.get(self._lock),
+            # Unknown stays unknown: never report a lock state the hub did not send.
+            "locked": None if lock is None else lock != LOCK_UNLOCKED,
+            "locked_by": owner.get(lock) if lock is not None else None,
             "port_type": self.client.state.output_status.get(self._index),
         }
 
@@ -126,7 +114,11 @@ class VideohubOutputSelect(VideohubEntity, SelectEntity):
         """Route the input picked in the dropdown."""
         number, separator, _ = option.partition(":")
         if not separator or not number.strip().isdigit():
-            raise ServiceValidationError(f"Cannot read an input number from {option!r}")
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="invalid_option",
+                translation_placeholders={"option": option},
+            )
         await self._async_route(int(number.strip()) - 1)
 
     async def async_route_source(self, **kwargs: str) -> None:
@@ -143,41 +135,54 @@ class VideohubOutputSelect(VideohubEntity, SelectEntity):
                 if state.input_label(index).casefold() == value.casefold()
             ]
             if not matches:
-                raise ServiceValidationError(f"No input is labelled {value!r}")
-            if len(matches) > 1:
-                numbers = ", ".join(str(index + 1) for index in matches)
                 raise ServiceValidationError(
-                    f"Input label {value!r} is not unique (ports {numbers}); "
-                    "use the port number instead"
+                    translation_domain=DOMAIN,
+                    translation_key="unknown_input_label",
+                    translation_placeholders={"label": value},
+                )
+            if len(matches) > 1:
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN,
+                    translation_key="ambiguous_input_label",
+                    translation_placeholders={
+                        "label": value,
+                        "ports": ", ".join(str(index + 1) for index in matches),
+                    },
                 )
             source = matches[0]
 
         if not 0 <= source < state.video_inputs:
-            raise ServiceValidationError(f"Input {value} is out of range (1-{state.video_inputs})")
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="input_out_of_range",
+                translation_placeholders={"input": value, "count": str(state.video_inputs)},
+            )
         await self._async_route(source)
 
     async def async_refresh_state(self) -> None:
         """Ask the Videohub to resend its labels, routing and locks."""
         try:
-            for block in (
-                BLOCK_INPUT_LABELS,
-                BLOCK_OUTPUT_LABELS,
-                BLOCK_ROUTING,
-                BLOCK_LOCKS,
-            ):
+            for block in (BLOCK_INPUT_LABELS, BLOCK_OUTPUT_LABELS, BLOCK_ROUTING, BLOCK_LOCKS):
                 await self.client.async_request_block(block)
         except VideohubError as err:
-            raise HomeAssistantError(f"Refreshing the Videohub failed: {err}") from err
+            raise_for_client_error(err)
 
     async def _async_route(self, source: int) -> None:
         """Send the routing command, honouring the output's lock."""
-        if self._lock != LOCK_UNLOCKED:
+        self._raise_if_monitor_only()
+        if self._lock in (LOCK_OWNED, LOCK_LOCKED):
             raise HomeAssistantError(
-                f"Output {self._index + 1} is locked; release the lock before routing"
+                translation_domain=DOMAIN,
+                translation_key="output_locked",
+                translation_placeholders={"output": str(self._index + 1)},
             )
         if not self.client.state.input_fitted(source):
-            raise ServiceValidationError(f"Input {source + 1} has no card fitted on this Videohub")
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="input_not_fitted",
+                translation_placeholders={"input": str(source + 1)},
+            )
         try:
             await self.client.async_set_route(self._index, source)
         except VideohubError as err:
-            raise HomeAssistantError(f"Routing on the Videohub failed: {err}") from err
+            raise_for_client_error(err)

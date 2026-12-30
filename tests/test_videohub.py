@@ -119,8 +119,7 @@ def test_needs_update_reported_as_device_message() -> None:
     feed(client, "VIDEOHUB DEVICE:\nDevice present: needs_update\n\n")
     assert client.state.present == "needs_update"
     assert not client.state.device_present
-    assert client.device_message is not None
-    assert "firmware" in client.device_message
+    assert client.device_message == "firmware_update_needed"
 
 
 def test_no_device_attached() -> None:
@@ -128,7 +127,7 @@ def test_no_device_attached() -> None:
     client = VideohubClient("192.0.2.10")
     feed(client, "VIDEOHUB DEVICE:\nDevice present: false\n\n")
     assert not client.state.device_present
-    assert client.device_message == "No Videohub chassis is attached to this server"
+    assert client.device_message == "no_chassis"
 
 
 def test_unfitted_ports_excluded() -> None:

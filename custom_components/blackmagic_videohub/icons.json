@@ -1,0 +1,69 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "connection": {
+        "default": "mdi:lan-disconnect",
+        "state": {
+          "on": "mdi:lan-connect"
+        }
+      }
+    },
+    "select": {
+      "output": {
+        "default": "mdi:video-switch"
+      }
+    },
+    "sensor": {
+      "ip_address": {
+        "default": "mdi:ip-network"
+      },
+      "device_status": {
+        "default": "mdi:information-outline",
+        "state": {
+          "needs_update": "mdi:update",
+          "no_chassis": "mdi:help-network-outline"
+        }
+      },
+      "device_message": {
+        "default": "mdi:message-alert-outline",
+        "state": {
+          "none": "mdi:message-outline"
+        }
+      },
+      "model_name": {
+        "default": "mdi:router-network"
+      },
+      "protocol_version": {
+        "default": "mdi:information-variant"
+      },
+      "video_inputs": {
+        "default": "mdi:import"
+      },
+      "video_outputs": {
+        "default": "mdi:export"
+      },
+      "routing": {
+        "default": "mdi:matrix"
+      }
+    },
+    "switch": {
+      "output_lock": {
+        "default": "mdi:lock-open-variant",
+        "state": {
+          "on": "mdi:lock"
+        }
+      }
+    }
+  },
+  "services": {
+    "route": {
+      "service": "mdi:video-switch"
+    },
+    "force_unlock": {
+      "service": "mdi:lock-open-alert"
+    },
+    "refresh": {
+      "service": "mdi:refresh"
+    }
+  }
+}
